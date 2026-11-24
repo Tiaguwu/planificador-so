@@ -1,0 +1,145 @@
+import pytest
+
+from schedsim.process import TipoRafaga, Proceso, EstadoProceso
+
+RAFAGAS_VALIDAS = [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)]
+
+
+@pytest.fixture
+def crear_proceso():
+    """Devuelve una función que crea un proceso válido.
+    Cada test cambia solo el dato que quiere romper."""
+
+    def _crear(pid=1, tiempo_llegada=0, prioridad=0, rafagas=None):
+        if rafagas is None:
+            rafagas = list(RAFAGAS_VALIDAS)
+        return Proceso(
+            pid=pid,
+            tiempo_llegada=tiempo_llegada,
+            prioridad=prioridad,
+            rafagas=rafagas,
+        )
+    return _crear
+
+
+# CREACIÓN
+
+def test_proceso_nuevo_empieza_en_estado_nuevo(crear_proceso):
+    p = crear_proceso()
+
+    assert p.estado == EstadoProceso.NUEVO
+
+
+def test_rafaga_actual_es_la_primera(crear_proceso):
+    p = crear_proceso()
+
+    assert p.rafaga_actual.tipo == TipoRafaga.CPU
+
+def test_restante_inicial_es_la_duracion_de_la_primera_rafaga(crear_proceso):
+    p = crear_proceso()
+
+    assert p.restante == 4
+
+
+def test_modificar_la_lista_original_no_afecta_al_proceso(crear_proceso):
+    rafagas = list(RAFAGAS_VALIDAS)
+    p = crear_proceso(rafagas=rafagas)
+
+    rafagas.append((TipoRafaga.IO, 1))
+
+    assert len(p.rafagas) == 3
+
+
+# VALIDACION
+
+
+@pytest.mark.parametrize(
+    "rafagas, fragmento",
+    [
+        pytest.param([], "vacía", id="lista-vacia"),
+        pytest.param(
+            [(TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "empezar con CPU",
+            id="empieza-con-io",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3)],
+            "terminar con CPU",
+            id="termina-con-io",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, 4), (TipoRafaga.CPU, 2)],
+            "alternar",
+            id="cpu-seguida-de-cpu",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3), (TipoRafaga.IO, 1), (TipoRafaga.CPU, 2)],
+            "alternar",
+            id="io-seguida-de-io",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, 0), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "entero mayor que 0",
+            id="duracion-cero",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, -1), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "entero mayor que 0",
+            id="duracion-negativa",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, 1.5), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "entero mayor que 0",
+            id="duracion-decimal",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU, "a"), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "no es número",
+            id="duracion-no-numero",
+        ),
+        pytest.param(
+            [("CPU", 1), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "tipo",
+            id="tipo-no-reconocido",
+        ),
+    ],
+)
+def test_rafagas_invalidas_se_rechazan(crear_proceso, rafagas, fragmento):
+    with pytest.raises(ValueError, match=fragmento):
+        crear_proceso(rafagas=rafagas)
+
+
+@pytest.mark.parametrize(
+    "campo, valor",
+    [
+        ("pid", 0), ("pid", -1), ("pid", 1.5),
+        ("tiempo_llegada", -1), ("tiempo_llegada", 2.5),
+        ("prioridad", -1), ("prioridad", 2.5),
+    ],
+)
+def test_datos_sueltos_invalidos_se_rechazan(crear_proceso, campo, valor):
+    with pytest.raises(ValueError, match=campo):
+        crear_proceso(**{campo: valor})
+
+
+@pytest.mark.parametrize(
+    "rafagas, esperado",
+    [
+        ([(TipoRafaga.CPU, 5)], 5),
+        ([(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)], 6),
+    ],
+)
+def test_tiempo_total_de_cpu_no_cuenta_la_es(crear_proceso, rafagas, esperado):
+    assert crear_proceso(rafagas=rafagas).tiempo_cpu_total == esperado
+
+
+# TICKS
+
+
+def test_un_tick_baja_en_1_el_restante(crear_proceso):
+    # la primera ráfaga es CPU 4, restante = 4
+    p = crear_proceso()
+
+    p.consumir_tick()
+
+    assert p.restante == 3
