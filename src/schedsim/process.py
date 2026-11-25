@@ -20,9 +20,40 @@ class Rafaga:
     tipo: TipoRafaga
     duracion: int
 
+def _validar_entero(nombre, valor, minimo):
+    if not isinstance(valor, int) or valor < minimo:
+        raise ValueError(f"{nombre} debe ser un entero mayor o igual que {minimo}")
 
 class Proceso:
     def __init__(self, *, pid, rafagas, tiempo_llegada=0, prioridad=0):
+        if not rafagas:
+            raise ValueError("La lista de ráfagas no puede estar vacía")
+
+        for tipo, duracion in rafagas:
+            if tipo not in (TipoRafaga.CPU, TipoRafaga.IO):
+                raise ValueError("El tipo de ráfaga debe ser CPU o E/S")
+            if not isinstance(duracion, (int,float)):
+                raise ValueError("La duración de la ráfaga no es número")
+            if not isinstance(duracion,int) or duracion <= 0:
+                raise ValueError("La duracion tiene que ser un numero entero mayor que 0")
+
+        if rafagas[0][0] == TipoRafaga.IO:
+            raise ValueError("El proceso debe empezar con una ráfaga de CPU")
+
+        if rafagas[-1][0] == TipoRafaga.IO:
+            raise ValueError("El proceso debe terminar con una ráfaga de CPU")
+
+        for (tipo_a, _), (tipo_b, _) in zip(rafagas, rafagas[1:]):
+            if tipo_a == tipo_b:
+                if tipo_a == TipoRafaga.CPU:
+                    raise ValueError("Las ráfagas deben alternar: después de una de CPU debe ir una de E/S")
+                if tipo_a == TipoRafaga.IO:
+                    raise ValueError("Las ráfagas deben alternar: después de una de E/S debe ir una de CPU")
+
+        _validar_entero("pid", pid, 1)
+        _validar_entero("tiempo_llegada", tiempo_llegada, 0)
+        _validar_entero("prioridad", prioridad, 0)
+
         self.pid = pid
         self.tiempo_llegada = tiempo_llegada
         self.prioridad = prioridad

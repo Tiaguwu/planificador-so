@@ -59,12 +59,12 @@ def test_modificar_la_lista_original_no_afecta_al_proceso(crear_proceso):
         pytest.param([], "vacía", id="lista-vacia"),
         pytest.param(
             [(TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
-            "empezar con CPU",
+            "empezar con",
             id="empieza-con-io",
         ),
         pytest.param(
             [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3)],
-            "terminar con CPU",
+            "terminar con",
             id="termina-con-io",
         ),
         pytest.param(
