@@ -21,3 +21,23 @@ def test_fcfs_devuelve_los_procesos_en_el_orden_que_entraron(crear_proceso):
     planificador.agregar_listo(p2)
 
     assert planificador.elegir_proximo() is p1
+
+
+def test_fcfs_saca_al_proceso_de_la_cola(crear_proceso):
+    planificador = FCFS()
+    p1 = crear_proceso(pid=1)
+    p2 = crear_proceso(pid=2)
+
+    planificador.agregar_listo(p1)
+    planificador.agregar_listo(p2)
+
+    planificador.elegir_proximo()
+
+    assert planificador.elegir_proximo() is p2
+
+
+def test_fcfs_nunca_desaloja(crear_proceso):
+    planificador = FCFS()
+    corriendo = crear_proceso()
+
+    assert not planificador.debe_desalojar(corriendo, 100)
