@@ -1,6 +1,23 @@
 import pytest
-from schedsim.planificador import Planificador
+from schedsim.planificador import Planificador, FCFS
 
 def test_la_clase_base_no_se_puede_instanciar():
     with pytest.raises(TypeError):
         Planificador()
+
+
+def test_fcfs_con_cola_vacia_no_elige_a_nadie():
+    planificador = FCFS()
+
+    assert planificador.elegir_proximo() is None
+
+
+def test_fcfs_devuelve_los_procesos_en_el_orden_que_entraron(crear_proceso):
+    planificador = FCFS()
+    p1 = crear_proceso(pid=1)
+    p2 = crear_proceso(pid=2)
+
+    planificador.agregar_listo(p1)
+    planificador.agregar_listo(p2)
+
+    assert planificador.elegir_proximo() is p1
