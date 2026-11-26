@@ -64,6 +64,10 @@ class Proceso:
         _validar_entero("tiempo_llegada", tiempo_llegada, 0)
         _validar_entero("prioridad", prioridad, 1, 100)
 
+        if nombre is not None:
+            if not isinstance(nombre, str) or nombre.strip() == "":
+                raise ValueError("El nombre debe ser un texto no vacío")
+
         self.pid = pid
         self.tiempo_llegada = tiempo_llegada
         self.prioridad = prioridad

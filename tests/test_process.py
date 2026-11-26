@@ -10,7 +10,7 @@ def crear_proceso():
     """Devuelve una función que crea un proceso válido.
     Cada test cambia solo el dato que quiere romper."""
 
-    def _crear(pid=1, tiempo_llegada=0, prioridad=1, rafagas=None):
+    def _crear(pid=1, tiempo_llegada=0, prioridad=1, rafagas=None, nombre=None):
         if rafagas is None:
             rafagas = list(RAFAGAS_VALIDAS)
         return Proceso(
@@ -18,6 +18,7 @@ def crear_proceso():
             tiempo_llegada=tiempo_llegada,
             prioridad=prioridad,
             rafagas=rafagas,
+            nombre=nombre,
         )
     return _crear
 
@@ -67,6 +68,14 @@ def test_modificar_la_lista_original_no_afecta_al_proceso(crear_proceso):
     rafagas.append((TipoRafaga.IO, 1))
 
     assert len(p.rafagas) == 3
+
+
+def test_guarda_pid_llegada_y_prioridad(crear_proceso):
+    p = crear_proceso(pid=3, tiempo_llegada=5, prioridad=10)
+
+    assert p.pid == 3
+    assert p.tiempo_llegada == 5
+    assert p.prioridad == 10
 
 
 # VALIDACION
@@ -149,6 +158,7 @@ def test_rafagas_invalidas_se_rechazan(crear_proceso, rafagas, fragmento):
         ("pid", 0), ("pid", -1), ("pid", 1.5), ("pid", None),
         ("tiempo_llegada", -1), ("tiempo_llegada", 2.5), ("tiempo_llegada", None),
         ("prioridad", 0), ("prioridad", 101), ("prioridad", 2.5),
+        ("nombre", ""), ("nombre", "    "), ("nombre", 5),
     ],
 )
 def test_datos_sueltos_invalidos_se_rechazan(crear_proceso, campo, valor):
