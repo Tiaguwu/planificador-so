@@ -1,6 +1,6 @@
 import pytest
 
-from schedsim.process import TipoRafaga, Proceso, EstadoProceso, ResultadoTick
+from schedsim.process import TipoRafaga, Proceso, EstadoProceso, ResultadoTick, ProcesoTerminadoError
 
 RAFAGAS_VALIDAS = [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)]
 
@@ -232,3 +232,60 @@ def test_agotar_cpu_seguida_de_nada_devuelve_terminado(crear_proceso):
     assert resultado == ResultadoTick.TERMINADO
     assert p.rafaga_actual.tipo == TipoRafaga.CPU
     assert p.restante == 0
+
+
+def test_consumir_tick_en_proceso_terminado_lanza_error(crear_proceso):
+    p = crear_proceso()
+    for _ in range(9):
+        p.consumir_tick()
+
+    with pytest.raises(ProcesoTerminadoError):
+        p.consumir_tick()
+
+
+def test_rafaga_de_duracion_1_se_agota_en_un_tick(crear_proceso):
+    p = crear_proceso(rafagas=[(TipoRafaga.CPU, 1), (TipoRafaga.IO, 1), (TipoRafaga.CPU, 1)])
+
+    resultado = p.consumir_tick()
+
+    assert resultado == ResultadoTick.PIDE_ES
+
+
+def test_proceso_con_una_sola__rafaga_termina_al_agotarla(crear_proceso):
+    p = crear_proceso(rafagas=[(TipoRafaga.CPU, 5)])
+
+    for _ in range(5):
+        resultado = p.consumir_tick()
+    
+    assert resultado == ResultadoTick.TERMINADO
+
+
+def test_recorrido_completo_tarda_la_suma_de_las_duraciones(crear_proceso):
+    # CPU 4 + IO 3 + CPU 2 = 9 ticks
+    p = crear_proceso()
+    ticks = 0
+    resultado = None
+
+    while resultado != ResultadoTick.TERMINADO and ticks < 100:
+        resultado = p.consumir_tick()
+        ticks += 1
+
+    assert ticks == 9
+
+
+# DATOS DERIVADOS
+
+
+def tert_proceso_recien_creado_no_esta_terminado(crear_proceso):
+    p = crear_proceso()
+
+    assert not p.terminado
+
+
+def test_proceso_que_agota_su_ultima_rafaga_esta_terminado(crear_proceso):
+    p = crear_proceso()
+
+    for _ in range(9):
+        p.consumir_tick()
+
+    assert p.terminado

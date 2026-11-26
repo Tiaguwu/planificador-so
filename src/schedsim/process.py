@@ -20,6 +20,9 @@ class ResultadoTick(Enum):
     ES_COMPLETADA = auto()
     TERMINADO = auto()
 
+class ProcesoTerminadoError(RuntimeError):
+    pass
+
 @dataclass(frozen=True)
 class Rafaga:
     tipo: TipoRafaga
@@ -95,10 +98,16 @@ class Proceso:
                 total = total + rafaga.duracion
         return total
 
+    @property
+    def terminado(self):
+        return self._indice == len(self.rafagas) - 1 and self.restante == 0
+
     def consumir_tick(self):
+        if self.terminado:
+            raise ProcesoTerminadoError(f"{self.nombre} ya terminó; no puede consumir más ticks")
         self.restante -= 1
         if self.restante == 0:
-            if self._indice == len(self.rafagas) - 1:
+            if self.terminado:
                 return ResultadoTick.TERMINADO
 
             tipo_terminado = self.rafaga_actual.tipo
