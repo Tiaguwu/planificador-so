@@ -10,7 +10,7 @@ def crear_proceso():
     """Devuelve una función que crea un proceso válido.
     Cada test cambia solo el dato que quiere romper."""
 
-    def _crear(pid=1, tiempo_llegada=0, prioridad=0, rafagas=None):
+    def _crear(pid=1, tiempo_llegada=0, prioridad=1, rafagas=None):
         if rafagas is None:
             rafagas = list(RAFAGAS_VALIDAS)
         return Proceso(
@@ -23,6 +23,25 @@ def crear_proceso():
 
 
 # CREACIÓN
+
+def test_valores_por_defecto():
+    p = Proceso(pid=1, rafagas=list(RAFAGAS_VALIDAS))
+
+    assert p.tiempo_llegada == 0
+    assert p.prioridad == 1
+
+
+def test_nombre_por_defecto_se_deriva_del_pid():
+    p = Proceso(pid=1, rafagas=list(RAFAGAS_VALIDAS))
+
+    assert p.nombre == "P1"
+
+
+def test_nombre_recibido_se_guarda():
+    p = Proceso(pid=1, rafagas=list(RAFAGAS_VALIDAS), nombre="A")
+
+    assert p.nombre == "A"
+
 
 def test_proceso_nuevo_empieza_en_estado_nuevo(crear_proceso):
     p = crear_proceso()
@@ -102,6 +121,21 @@ def test_modificar_la_lista_original_no_afecta_al_proceso(crear_proceso):
             "tipo",
             id="tipo-no-reconocido",
         ),
+        pytest.param(
+            [(TipoRafaga.CPU, 1, 3), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "tupla",
+            id="tupla-de-3",
+        ),
+        pytest.param(
+            [(TipoRafaga.CPU,), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "tupla",
+            id="tupla-de-1",
+        ),
+        pytest.param(
+            [5, (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)],
+            "tupla",
+            id="no-es-tupla"
+        )
     ],
 )
 def test_rafagas_invalidas_se_rechazan(crear_proceso, rafagas, fragmento):
@@ -112,9 +146,9 @@ def test_rafagas_invalidas_se_rechazan(crear_proceso, rafagas, fragmento):
 @pytest.mark.parametrize(
     "campo, valor",
     [
-        ("pid", 0), ("pid", -1), ("pid", 1.5),
-        ("tiempo_llegada", -1), ("tiempo_llegada", 2.5),
-        ("prioridad", -1), ("prioridad", 2.5),
+        ("pid", 0), ("pid", -1), ("pid", 1.5), ("pid", None),
+        ("tiempo_llegada", -1), ("tiempo_llegada", 2.5), ("tiempo_llegada", None),
+        ("prioridad", 0), ("prioridad", 101), ("prioridad", 2.5),
     ],
 )
 def test_datos_sueltos_invalidos_se_rechazan(crear_proceso, campo, valor):

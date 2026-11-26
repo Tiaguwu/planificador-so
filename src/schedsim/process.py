@@ -10,7 +10,7 @@ class TipoRafaga(Enum):
 class EstadoProceso(Enum):
     NUEVO = auto()
     LISTO = auto()
-    EJECUNTANDO = auto()
+    EJECUTANDO = auto()
     BLOQUEADO = auto()
     TERMINADO = auto()
 
@@ -20,21 +20,31 @@ class Rafaga:
     tipo: TipoRafaga
     duracion: int
 
-def _validar_entero(nombre, valor, minimo):
-    if not isinstance(valor, int) or valor < minimo:
-        raise ValueError(f"{nombre} debe ser un entero mayor o igual que {minimo}")
+def _validar_entero(nombre, valor, minimo, maximo=None):
+    es_valido = (
+        isinstance(valor, int)
+        and valor >= minimo
+        and (maximo is None or valor <= maximo)
+    )
+    if not es_valido:
+        if maximo is None:
+            raise ValueError(f"{nombre} debe ser un entero mayor o igual que {minimo}")
+        raise ValueError(f"{nombre} debe ser un entero entre {minimo} y {maximo}")
 
 class Proceso:
-    def __init__(self, *, pid, rafagas, tiempo_llegada=0, prioridad=0):
+    def __init__(self, *, pid, rafagas, tiempo_llegada=0, prioridad=1, nombre=None):
         if not rafagas:
             raise ValueError("La lista de ráfagas no puede estar vacía")
 
-        for tipo, duracion in rafagas:
+        for r in rafagas:
+            if not (isinstance(r, tuple) and len(r) == 2):
+                raise ValueError("Cada ráfaga debe ser una tupla (tipo, duración)")
+            tipo, duracion = r
             if tipo not in (TipoRafaga.CPU, TipoRafaga.IO):
                 raise ValueError("El tipo de ráfaga debe ser CPU o E/S")
-            if not isinstance(duracion, (int,float)):
+            if not isinstance(duracion, (int, float)):
                 raise ValueError("La duración de la ráfaga no es número")
-            if not isinstance(duracion,int) or duracion <= 0:
+            if not isinstance(duracion, int) or duracion <= 0:
                 raise ValueError("La duracion tiene que ser un numero entero mayor que 0")
 
         if rafagas[0][0] == TipoRafaga.IO:
@@ -52,7 +62,7 @@ class Proceso:
 
         _validar_entero("pid", pid, 1)
         _validar_entero("tiempo_llegada", tiempo_llegada, 0)
-        _validar_entero("prioridad", prioridad, 0)
+        _validar_entero("prioridad", prioridad, 1, 100)
 
         self.pid = pid
         self.tiempo_llegada = tiempo_llegada
@@ -61,6 +71,7 @@ class Proceso:
         self.estado = EstadoProceso.NUEVO
         self._indice = 0
         self.restante = self.rafagas[0].duracion
+        self.nombre = nombre if nombre is not None else f"P{pid}"
 
     @property
     def rafaga_actual(self):
