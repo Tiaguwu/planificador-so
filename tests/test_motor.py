@@ -17,3 +17,40 @@ def test_un_proceso_sin_tiempos_del_so(crear_proceso):
         Evento(3, TipoEvento.LIBERAR, 1),
         Evento(3, TipoEvento.FIN_PROCESO, 1),
     ]
+
+
+def test_un_proceso_con_tiempos_del_so(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 3)])
+    motor = Motor([p1], FCFS(), tip=1, tfp=1, tcp=1)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(1, TipoEvento.ADMITIR, 1),
+        Evento(2, TipoEvento.DESPACHAR, 1),
+        Evento(5, TipoEvento.LIBERAR, 1),
+        Evento(6, TipoEvento.FIN_PROCESO, 1),
+    ]
+
+
+def test_dos_procesos_que_llegan_juntos(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 3)])
+
+    motor = Motor([p1,p2], FCFS(), tip=1, tfp=1, tcp=1)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(0, TipoEvento.ARRIBO, 2),
+        Evento(1, TipoEvento.ADMITIR, 1),
+        Evento(2, TipoEvento.ADMITIR, 2),
+        Evento(3, TipoEvento.DESPACHAR, 1),
+        Evento(5, TipoEvento.LIBERAR, 1),
+        Evento(6, TipoEvento.FIN_PROCESO, 1),
+        Evento(7, TipoEvento.DESPACHAR, 2),
+        Evento(10, TipoEvento.LIBERAR, 2),
+        Evento(11, TipoEvento.FIN_PROCESO, 2),
+    ]

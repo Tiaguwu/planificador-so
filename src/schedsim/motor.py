@@ -1,17 +1,38 @@
+from collections import deque
+from dataclasses import dataclass
+from enum import Enum, auto
+
 from schedsim.eventos import Evento, TipoEvento
 from schedsim.process import ResultadoTick
+
+
+class TipoTarea(Enum):
+    TIP = auto()
+    TFP = auto()
+    TCP = auto()
+
+
+@dataclass
+class TareaSO:
+    tipo: TipoTarea
+    proceso: Proceso
+    restante: int
 
 
 class Motor:
     def __init__(self, procesos, planificador, *, tip, tfp, tcp):
         self._procesos = list(procesos)
         self._planificador = planificador
-        self._tip = tip
-        self._tfp = tfp
-        self._tcp = tcp
+        self._duraciones = {
+            TipoTarea.TIP: tip,
+            TipoTarea.TFP: tfp,
+            TipoTarea.TCP: tcp,
+        }
         self._eventos = []
         self._t = 0
+        self._tareas = deque()
         self._corriendo = None
+        self._despachando = False
         self._resultado = None
         self._terminados = 0
     
@@ -28,11 +49,13 @@ class Motor:
     
 
     def _procesar_instante(self):
+        # Tareas del SO que terminaron en el intervalo anterior
+        self._completar_tareas()
+
         # 1. Corriendo -> Terminado
         if self._resultado == ResultadoTick.TERMINADO:
             self._registrar(TipoEvento.LIBERAR, self._corriendo)
-            self._registrar(TipoEvento.FIN_PROCESO, self._corriendo)  # TFP = 0 por ahora
-            self._terminados += 1
+            self._encolar_tarea(TipoTarea.TFP, self._corriendo)
             self._corriendo = None
             self._resultado = None
         
@@ -40,16 +63,40 @@ class Motor:
         for p in self._procesos:
             if p.tiempo_llegada == self._t:
                 self._registrar(TipoEvento.ARRIBO, p)
-                self._registrar(TipoEvento.ADMITIR, p)  # TIP = 0 por ahora
-                self._planificador.agregar_listo(p)
+                self._encolar_tarea(TipoTarea.TIP, p)
         
         # 6. Despacho
-        if self._corriendo is None:
+        if self._corriendo is None and not self._despachando:
             p = self._planificador.elegir_proximo()
             if p is not None:
-                self._registrar(TipoEvento.DESPACHAR, p)  # TCP = 0 por ahora
-                self._corriendo = p
-        
+                self._despachando = True
+                self._encolar_tarea(TipoTarea.TCP, p)
+
+    def _encolar_tarea(self, tipo, proceso):
+        self._tareas.append(TareaSO(tipo, proceso, self._duraciones[tipo]))
+        self._completar_tareas()
+
+    def _completar_tareas(self):
+        while self._tareas and self._tareas[0].restante == 0:
+            tarea = self._tareas.popleft()
+            self._aplicar_fin_de_tarea(tarea)
+    
+    def _aplicar_fin_de_tarea(self, tarea):
+        p = tarea.proceso
+        if tarea.tipo == TipoTarea.TIP:
+            self._registrar(TipoEvento.ADMITIR, p)
+            self._planificador.agregar_listo(p)
+        elif tarea.tipo == TipoTarea.TCP:
+            self._registrar(TipoEvento.DESPACHAR, p)
+            self._corriendo = p
+            self._despachando = False
+        else:  # TFP
+            self._registrar(TipoEvento.FIN_PROCESO, p)
+            self._terminados += 1
+
+
     def _ejecutar_intervalo(self):
-        if self._corriendo is not None:
+        if self._tareas:
+            self._tareas[0].restante -= 1
+        elif self._corriendo is not None:
             self._resultado = self._corriendo.consumir_tick()
