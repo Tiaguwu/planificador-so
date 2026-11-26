@@ -14,6 +14,11 @@ class EstadoProceso(Enum):
     BLOQUEADO = auto()
     TERMINADO = auto()
 
+class ResultadoTick(Enum):
+    SIGUE = auto()
+    PIDE_ES = auto()
+    ES_COMPLETADA = auto()
+    TERMINADO = auto()
 
 @dataclass(frozen=True)
 class Rafaga:
@@ -92,3 +97,15 @@ class Proceso:
 
     def consumir_tick(self):
         self.restante -= 1
+        if self.restante == 0:
+            if self._indice == len(self.rafagas) - 1:
+                return ResultadoTick.TERMINADO
+
+            tipo_terminado = self.rafaga_actual.tipo
+            self._indice += 1
+            self.restante = self.rafaga_actual.duracion
+            if tipo_terminado == TipoRafaga.CPU:
+                return ResultadoTick.PIDE_ES
+            else:
+                return ResultadoTick.ES_COMPLETADA
+        return ResultadoTick.SIGUE

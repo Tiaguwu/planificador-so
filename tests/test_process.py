@@ -1,6 +1,6 @@
 import pytest
 
-from schedsim.process import TipoRafaga, Proceso, EstadoProceso
+from schedsim.process import TipoRafaga, Proceso, EstadoProceso, ResultadoTick
 
 RAFAGAS_VALIDAS = [(TipoRafaga.CPU, 4), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 2)]
 
@@ -187,3 +187,48 @@ def test_un_tick_baja_en_1_el_restante(crear_proceso):
     p.consumir_tick()
 
     assert p.restante == 3
+
+
+def test_un_tick_que_no_agota_la_rafaga_devuelve_sigue(crear_proceso):
+    # CPU 4: después de un tick quedan 3, la ráfaga no se agotó
+    p = crear_proceso()
+
+    resultado = p.consumir_tick()
+
+    assert resultado == ResultadoTick.SIGUE
+
+
+def test_agotar_cpu_seguida_de_es_devuelve_pide_es(crear_proceso):
+    # CPU 4, IO 3, CPU 2: en el cuarto tick se agota la primera ráfaga
+    p = crear_proceso()
+
+    for _ in range(4):
+        resultado = p.consumir_tick()
+
+    assert resultado == ResultadoTick.PIDE_ES
+    assert p.rafaga_actual.tipo == TipoRafaga.IO
+    assert p.restante == 3
+
+
+def test_agotar_es_seguida_de_cpu_devuelve_es_completada(crear_proceso):
+    # CPU 4, IO 3, CPU 2: en el tick 9 se agota la última ráfaga
+    p = crear_proceso()
+
+    for _ in range(7):
+        resultado = p.consumir_tick()
+
+    assert resultado == ResultadoTick.ES_COMPLETADA
+    assert p.rafaga_actual.tipo == TipoRafaga.CPU
+    assert p.restante == 2
+
+
+def test_agotar_cpu_seguida_de_nada_devuelve_terminado(crear_proceso):
+    # CPU 4, IO 3, CPU 2: en el tick 9 se agota la última ráfaga
+    p = crear_proceso()
+
+    for _ in range(9):
+        resultado = p.consumir_tick()
+
+    assert resultado == ResultadoTick.TERMINADO
+    assert p.rafaga_actual.tipo == TipoRafaga.CPU
+    assert p.restante == 0
