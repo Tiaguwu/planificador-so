@@ -22,3 +22,9 @@ class Evento:
     tipo: TipoEvento
     pid: int
     causa: Causa | None = None
+
+    def __post_init__(self):
+        if self.tipo == TipoEvento.TIEMPO_AGOTADO and self.causa is None:
+            raise ValueError("El tiempo agotado necesita una causa")
+        if self.tipo != TipoEvento.TIEMPO_AGOTADO and self.causa is not None:
+            raise ValueError("Solamente el tiempo agotado lleva causa")
