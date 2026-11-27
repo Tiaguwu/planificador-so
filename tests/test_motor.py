@@ -142,3 +142,21 @@ def test_rr_dos_procesos_se_alternan(crear_proceso):
         Evento(5, TipoEvento.LIBERAR, 1),
         Evento(5, TipoEvento.FIN_PROCESO, 1),
     ]
+
+
+def test_rr_un_solo_proceso_vuelve_con_tcp(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 3)])
+
+    motor = Motor([p1], RoundRobin(2), tip=0, tfp=0, tcp=1)
+
+    eventos = motor.ejecutar()
+    
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(0, TipoEvento.ADMITIR, 1),
+        Evento(1, TipoEvento.DESPACHAR, 1),
+        Evento(3, TipoEvento.TIEMPO_AGOTADO, 1, Causa.QUANTUM),
+        Evento(4, TipoEvento.DESPACHAR, 1),
+        Evento(5, TipoEvento.LIBERAR, 1),
+        Evento(5, TipoEvento.FIN_PROCESO, 1),
+    ]
