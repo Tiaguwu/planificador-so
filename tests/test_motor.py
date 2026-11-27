@@ -54,3 +54,23 @@ def test_dos_procesos_que_llegan_juntos(crear_proceso):
         Evento(10, TipoEvento.LIBERAR, 2),
         Evento(11, TipoEvento.FIN_PROCESO, 2),
     ]
+
+
+def test_un_proceso_con_es(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 1)])
+
+    motor = Motor([p1], FCFS(), tip=1, tfp=1, tcp=1)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(1, TipoEvento.ADMITIR, 1),
+        Evento(2, TipoEvento.DESPACHAR, 1),
+        Evento(4, TipoEvento.ESPERAR_EVENTO, 1),
+        Evento(7, TipoEvento.OCURRE_EVENTO, 1),
+        Evento(7, TipoEvento.ATENCION_INTERRUPCION_ES, 1),
+        Evento(8, TipoEvento.DESPACHAR, 1),
+        Evento(9, TipoEvento.LIBERAR, 1),
+        Evento(10, TipoEvento.FIN_PROCESO, 1),
+    ]

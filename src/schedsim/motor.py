@@ -35,6 +35,8 @@ class Motor:
         self._despachando = False
         self._resultado = None
         self._terminados = 0
+        self._bloqueados = []
+        self._fin_es = []
     
     def ejecutar(self):
         while True:
@@ -59,6 +61,20 @@ class Motor:
             self._corriendo = None
             self._resultado = None
         
+        # 2. Corriendo -> Bloqueado
+        if self._resultado == ResultadoTick.PIDE_ES:
+            self._registrar(TipoEvento.ESPERAR_EVENTO, self._corriendo)
+            self._bloqueados.append(self._corriendo)
+            self._corriendo = None
+            self._resultado = None
+        
+        # 4. Bloqueado -> Listo
+        for p in sorted(self._fin_es, key=lambda p: p.pid):
+            self._registrar(TipoEvento.OCURRE_EVENTO, p)
+            self._registrar(TipoEvento.ATENCION_INTERRUPCION_ES, p)
+            self._planificador.agregar_listo(p)
+        self._fin_es = []
+
         # 5. Nuevo -> Listo
         for p in self._procesos:
             if p.tiempo_llegada == self._t:
@@ -96,7 +112,14 @@ class Motor:
 
 
     def _ejecutar_intervalo(self):
+        # CPU
         if self._tareas:
             self._tareas[0].restante -= 1
         elif self._corriendo is not None:
             self._resultado = self._corriendo.consumir_tick()
+        
+        # E/S: cada bloqueado avanza por su cuenta
+        for p in list(self._bloqueados):
+            if p.consumir_tick() == ResultadoTick.ES_COMPLETADA:
+                self._bloqueados.remove(p)
+                self._fin_es.append(p)
