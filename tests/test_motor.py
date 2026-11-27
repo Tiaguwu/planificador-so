@@ -1,6 +1,6 @@
-from schedsim.eventos import Evento, TipoEvento
+from schedsim.eventos import Evento, TipoEvento, Causa
 from schedsim.motor import Motor
-from schedsim.planificador import FCFS
+from schedsim.planificador import FCFS, RoundRobin
 from schedsim.process import TipoRafaga
 
 
@@ -117,4 +117,28 @@ def test_cpu_desocupada_entre_dos_procesos(crear_proceso):
         Evento(9, TipoEvento.DESPACHAR, 2),
         Evento(10, TipoEvento.LIBERAR, 2),
         Evento(11, TipoEvento.FIN_PROCESO, 2),
+    ]
+
+
+def test_rr_dos_procesos_se_alternan(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 3)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)])
+
+    motor = Motor([p1,p2], RoundRobin(2), tip=0, tfp=0, tcp=0)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(0, TipoEvento.ADMITIR, 1),
+        Evento(0, TipoEvento.ARRIBO, 2),
+        Evento(0, TipoEvento.ADMITIR, 2),
+        Evento(0, TipoEvento.DESPACHAR, 1),
+        Evento(2, TipoEvento.TIEMPO_AGOTADO, 1, Causa.QUANTUM),
+        Evento(2, TipoEvento.DESPACHAR, 2),
+        Evento(4, TipoEvento.LIBERAR, 2),
+        Evento(4, TipoEvento.FIN_PROCESO, 2),
+        Evento(4, TipoEvento.DESPACHAR, 1),
+        Evento(5, TipoEvento.LIBERAR, 1),
+        Evento(5, TipoEvento.FIN_PROCESO, 1),
     ]

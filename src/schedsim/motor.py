@@ -2,7 +2,7 @@ from collections import deque
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from schedsim.eventos import Evento, TipoEvento
+from schedsim.eventos import Causa, Evento, TipoEvento
 from schedsim.process import ResultadoTick
 
 
@@ -37,6 +37,7 @@ class Motor:
         self._terminados = 0
         self._bloqueados = []
         self._fin_es = []
+        self._ticks_en_cpu = 0
     
     def ejecutar(self):
         while True:
@@ -46,8 +47,8 @@ class Motor:
             self._ejecutar_intervalo()
             self._t += 1
     
-    def _registrar(self, tipo, proceso):
-        self._eventos.append(Evento(self._t, tipo, proceso.pid))
+    def _registrar(self, tipo, proceso, causa=None):
+        self._eventos.append(Evento(self._t, tipo, proceso.pid, causa))
     
 
     def _procesar_instante(self):
@@ -68,6 +69,15 @@ class Motor:
             self._corriendo = None
             self._resultado = None
         
+        # 3. Corriendo -> Listo
+        if self._corriendo is not None and self._planificador.debe_desalojar(
+            self._corriendo, self._ticks_en_cpu
+        ):
+            self._registrar(TipoEvento.TIEMPO_AGOTADO, self._corriendo, Causa.QUANTUM)
+            self._planificador.agregar_listo(self._corriendo)
+            self._corriendo = None
+            self._resultado = None
+
         # 4. Bloqueado -> Listo
         for p in sorted(self._fin_es, key=lambda p: p.pid):
             self._registrar(TipoEvento.OCURRE_EVENTO, p)
@@ -106,10 +116,10 @@ class Motor:
             self._registrar(TipoEvento.DESPACHAR, p)
             self._corriendo = p
             self._despachando = False
+            self._ticks_en_cpu = 0
         else:  # TFP
             self._registrar(TipoEvento.FIN_PROCESO, p)
             self._terminados += 1
-
 
     def _ejecutar_intervalo(self):
         # CPU
@@ -117,6 +127,7 @@ class Motor:
             self._tareas[0].restante -= 1
         elif self._corriendo is not None:
             self._resultado = self._corriendo.consumir_tick()
+            self._ticks_en_cpu += 1
         
         # E/S: cada bloqueado avanza por su cuenta
         for p in list(self._bloqueados):
