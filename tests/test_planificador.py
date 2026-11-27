@@ -1,5 +1,6 @@
 import pytest
-from schedsim.planificador import Planificador, FCFS, RoundRobin
+from schedsim.planificador import Planificador, FCFS, RoundRobin, SPN
+from schedsim.process import TipoRafaga
 
 def test_la_clase_base_no_se_puede_instanciar():
     with pytest.raises(TypeError):
@@ -72,3 +73,62 @@ def test_rr_devuelve_los_procesos_en_el_orden_que_entraron(crear_proceso):
     planificador.agregar_listo(p2)
 
     assert planificador.elegir_proximo() is p1
+
+
+def test_spn_con_cola_vacia_no_elige_a_nadie():
+    planificador = SPN()
+
+    assert planificador.elegir_proximo() is None
+
+
+def test_spn_elige_la_rafaga_mas_corta(crear_proceso):
+    planificador = SPN()
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 5)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)])
+
+    planificador.agregar_listo(p1)
+    planificador.agregar_listo(p2)
+
+    assert planificador.elegir_proximo() is p2
+
+
+def test_spn_empate_en_rafaga_y_gana_la_mayor_prioridad(crear_proceso):
+    planificador = SPN()
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2)], prioridad=1)
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)], prioridad=10)
+
+    planificador.agregar_listo(p1)
+    planificador.agregar_listo(p2)
+
+    assert planificador.elegir_proximo() is p2
+
+
+def test_spn_empate_en_rafaga_y_prioridad_gana_el_primero_en_llegar(crear_proceso):
+    planificador = SPN()
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2)], prioridad=1)
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)], prioridad=1)
+
+    planificador.agregar_listo(p2)
+    planificador.agregar_listo(p1)
+
+    assert planificador.elegir_proximo() is p2
+
+
+def test_spn_saca_al_proceso_de_la_cola(crear_proceso):
+    planificador = SPN()
+    p1 = crear_proceso(pid=1)
+    p2 = crear_proceso(pid=2)
+
+    planificador.agregar_listo(p1)
+    planificador.agregar_listo(p2)
+
+    planificador.elegir_proximo()
+
+    assert planificador.elegir_proximo() is p2
+
+
+def test_spn_nunca_desaloja(crear_proceso):
+    planificador = SPN()
+    corriendo = crear_proceso()
+
+    assert not planificador.debe_desalojar(corriendo, 100)

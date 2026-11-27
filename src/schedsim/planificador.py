@@ -42,3 +42,24 @@ class RoundRobin(FCFS):
     
     def debe_desalojar(self, corriendo, ticks_en_cpu):
         return ticks_en_cpu >= self.quantum
+
+
+class SPN(Planificador):
+    def __init__(self):
+        self._cola = []
+
+    def agregar_listo(self, proceso):
+        self._cola.append(proceso)
+    
+    def elegir_proximo(self):
+        if not self._cola:
+            return None
+        elegido = min(self._cola, key=self._criterio)
+        self._cola.remove(elegido)
+        return elegido
+    
+    def _criterio(self, proceso):
+        return (proceso.rafaga_actual.duracion, -proceso.prioridad)
+    
+    def debe_desalojar(self, corriendo, ticks_en_cpu):
+        return False
