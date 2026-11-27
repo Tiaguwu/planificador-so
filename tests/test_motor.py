@@ -74,3 +74,47 @@ def test_un_proceso_con_es(crear_proceso):
         Evento(9, TipoEvento.LIBERAR, 1),
         Evento(10, TipoEvento.FIN_PROCESO, 1),
     ]
+
+
+def test_un_proceso_llega_mientras_otro_corre(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 4)], tiempo_llegada=0)
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)], tiempo_llegada=3)
+
+    motor = Motor([p1,p2], FCFS(), tip=1, tfp=1, tcp=1)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(1, TipoEvento.ADMITIR, 1),
+        Evento(2, TipoEvento.DESPACHAR, 1),
+        Evento(3, TipoEvento.ARRIBO, 2),
+        Evento(4, TipoEvento.ADMITIR, 2),
+        Evento(7, TipoEvento.LIBERAR, 1),
+        Evento(8, TipoEvento.FIN_PROCESO, 1),
+        Evento(9, TipoEvento.DESPACHAR, 2),
+        Evento(11, TipoEvento.LIBERAR, 2),
+        Evento(12, TipoEvento.FIN_PROCESO, 2),
+    ]
+
+
+def test_cpu_desocupada_entre_dos_procesos(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2)], tiempo_llegada=0)
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 1)], tiempo_llegada=7)
+
+    motor = Motor([p1,p2], FCFS(), tip=1, tfp=1, tcp=1)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(1, TipoEvento.ADMITIR, 1),
+        Evento(2, TipoEvento.DESPACHAR, 1),
+        Evento(4, TipoEvento.LIBERAR, 1),
+        Evento(5, TipoEvento.FIN_PROCESO, 1),
+        Evento(7, TipoEvento.ARRIBO, 2),
+        Evento(8, TipoEvento.ADMITIR, 2),
+        Evento(9, TipoEvento.DESPACHAR, 2),
+        Evento(10, TipoEvento.LIBERAR, 2),
+        Evento(11, TipoEvento.FIN_PROCESO, 2),
+    ]
