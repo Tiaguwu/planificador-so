@@ -1,6 +1,6 @@
 from schedsim.eventos import Evento, TipoEvento, Causa
 from schedsim.motor import Motor
-from schedsim.planificador import FCFS, RoundRobin, SPN
+from schedsim.planificador import FCFS, RoundRobin, SPN, SRTN
 from schedsim.process import TipoRafaga
 
 
@@ -187,4 +187,28 @@ def test_spn_varios_procesos_esperando(crear_proceso):
         Evento(4, TipoEvento.DESPACHAR, 2),
         Evento(8, TipoEvento.LIBERAR, 2),
         Evento(8, TipoEvento.FIN_PROCESO, 2),
+    ]
+
+
+def test_srtn_proceso_mas_corto_desaloja_al_que_corre(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 5)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)], tiempo_llegada=2)
+
+    motor = Motor([p1,p2], SRTN(), tip=0, tfp=0, tcp=0)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(0, TipoEvento.ADMITIR, 1),
+        Evento(0, TipoEvento.DESPACHAR, 1),
+        Evento(2, TipoEvento.ARRIBO, 2),
+        Evento(2, TipoEvento.ADMITIR, 2),
+        Evento(2, TipoEvento.TIEMPO_AGOTADO, 1, Causa.APROPIACION),
+        Evento(2, TipoEvento.DESPACHAR, 2),
+        Evento(4, TipoEvento.LIBERAR, 2),
+        Evento(4, TipoEvento.FIN_PROCESO, 2),
+        Evento(4, TipoEvento.DESPACHAR, 1),
+        Evento(7, TipoEvento.LIBERAR, 1),
+        Evento(7, TipoEvento.FIN_PROCESO, 1),
     ]

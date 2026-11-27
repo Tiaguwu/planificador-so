@@ -85,6 +85,9 @@ class Motor:
                 self._registrar(TipoEvento.ARRIBO, p)
                 self._encolar_tarea(TipoTarea.TIP, p)
         
+        # M1: apropiación por los que acaban de entrar a listos
+        self._revisar_desalojo()
+        
         # 6. Despacho
         if self._corriendo is None and not self._despachando:
             p = self._planificador.elegir_proximo()
