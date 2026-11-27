@@ -31,3 +31,14 @@ class FCFS(Planificador):
 
     def debe_desalojar(self, corriendo, ticks_en_cpu):
         return False
+
+
+class RoundRobin(FCFS):
+    def __init__(self, quantum):
+        super().__init__()
+        if not (isinstance(quantum,int) and quantum >= 1):
+            raise ValueError("El quantum debe ser un entero mayor o igual que 1")
+        self.quantum = quantum
+    
+    def debe_desalojar(self, corriendo, ticks_en_cpu):
+        return ticks_en_cpu >= self.quantum
