@@ -47,7 +47,7 @@ class RoundRobin(FCFS):
         return None
 
 
-class SPN(Planificador):
+class PorCriterio(Planificador):
     def __init__(self):
         self._cola = []
 
@@ -60,18 +60,15 @@ class SPN(Planificador):
         elegido = min(self._cola, key=self._criterio)
         self._cola.remove(elegido)
         return elegido
-    
+
+    @abstractmethod
     def _criterio(self, proceso):
-        return (proceso.rafaga_actual.duracion, -proceso.prioridad)
-    
+        ...
+
     def debe_desalojar(self, corriendo, ticks_en_cpu):
         return None
 
-
-class SRTN(SPN):
-    def _criterio(self, proceso):
-        return (proceso.restante, -proceso.prioridad)
-    
+class ApropiativoPorCriterio(PorCriterio):
     def debe_desalojar(self, corriendo, ticks_en_cpu):
         if not self._cola:
             return None
@@ -79,3 +76,14 @@ class SRTN(SPN):
         if self._criterio(mejor) < self._criterio(corriendo):
             return Causa.APROPIACION
         return None
+
+
+class SPN(PorCriterio):
+    def _criterio(self, proceso):
+        return (proceso.rafaga_actual.duracion, -proceso.prioridad)
+    
+
+class SRTN(ApropiativoPorCriterio):
+    def _criterio(self, proceso):
+        return (proceso.restante, -proceso.prioridad)
+    

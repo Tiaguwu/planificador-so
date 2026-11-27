@@ -1,11 +1,16 @@
 import pytest
-from schedsim.planificador import Planificador, FCFS, RoundRobin, SPN, SRTN
+from schedsim.planificador import Planificador, FCFS, RoundRobin, SPN, SRTN, PorCriterio
 from schedsim.process import TipoRafaga
 from schedsim.eventos import Causa
 
 def test_la_clase_base_no_se_puede_instanciar():
     with pytest.raises(TypeError):
         Planificador()
+
+
+def test_por_criterio_no_se_puede_instanciar():
+    with pytest.raises(TypeError):
+        PorCriterio()
 
 
 def test_fcfs_con_cola_vacia_no_elige_a_nadie():
