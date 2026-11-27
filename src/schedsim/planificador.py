@@ -86,4 +86,9 @@ class SPN(PorCriterio):
 class SRTN(ApropiativoPorCriterio):
     def _criterio(self, proceso):
         return (proceso.restante, -proceso.prioridad)
+
+
+class Prioridad(ApropiativoPorCriterio):
+    def _criterio(self, proceso):
+        return -proceso.prioridad
     
