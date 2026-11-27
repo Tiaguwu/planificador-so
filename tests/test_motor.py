@@ -1,6 +1,6 @@
 from schedsim.eventos import Evento, TipoEvento, Causa
 from schedsim.motor import Motor
-from schedsim.planificador import FCFS, RoundRobin, SPN, SRTN
+from schedsim.planificador import FCFS, RoundRobin, SPN, SRTN, Prioridad
 from schedsim.process import TipoRafaga
 
 
@@ -211,4 +211,27 @@ def test_srtn_proceso_mas_corto_desaloja_al_que_corre(crear_proceso):
         Evento(4, TipoEvento.DESPACHAR, 1),
         Evento(7, TipoEvento.LIBERAR, 1),
         Evento(7, TipoEvento.FIN_PROCESO, 1),
+    ]
+
+
+def test_prioridad_mayor_desaloja_al_que_corre(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 4)], prioridad=1)
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)], prioridad=10, tiempo_llegada=1)
+    motor = Motor([p1, p2], Prioridad(), tip=0, tfp=0, tcp=0)
+
+    eventos = motor.ejecutar()
+
+    assert eventos == [
+        Evento(0, TipoEvento.ARRIBO, 1),
+        Evento(0, TipoEvento.ADMITIR, 1),
+        Evento(0, TipoEvento.DESPACHAR, 1),
+        Evento(1, TipoEvento.ARRIBO, 2),
+        Evento(1, TipoEvento.ADMITIR, 2),
+        Evento(1, TipoEvento.TIEMPO_AGOTADO, 1, Causa.APROPIACION),
+        Evento(1, TipoEvento.DESPACHAR, 2),
+        Evento(3, TipoEvento.LIBERAR, 2),
+        Evento(3, TipoEvento.FIN_PROCESO, 2),
+        Evento(3, TipoEvento.DESPACHAR, 1),
+        Evento(6, TipoEvento.LIBERAR, 1),
+        Evento(6, TipoEvento.FIN_PROCESO, 1),
     ]
