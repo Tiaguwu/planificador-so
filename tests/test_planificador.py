@@ -1,6 +1,7 @@
 import pytest
-from schedsim.planificador import Planificador, FCFS, RoundRobin, SPN
+from schedsim.planificador import Planificador, FCFS, RoundRobin, SPN, SRTN
 from schedsim.process import TipoRafaga
+from schedsim.eventos import Causa
 
 def test_la_clase_base_no_se_puede_instanciar():
     with pytest.raises(TypeError):
@@ -41,7 +42,7 @@ def test_fcfs_nunca_desaloja(crear_proceso):
     planificador = FCFS()
     corriendo = crear_proceso()
 
-    assert not planificador.debe_desalojar(corriendo, 100)
+    assert planificador.debe_desalojar(corriendo, 100) is None
 
 
 @pytest.mark.parametrize("quantum", [0, -1, 2.5])
@@ -54,14 +55,14 @@ def test_rr_no_desaloja_antes_de_cumplir_el_quantum(crear_proceso):
     planificador = RoundRobin(3)
     corriendo = crear_proceso()
 
-    assert not planificador.debe_desalojar(corriendo, 2)
+    assert planificador.debe_desalojar(corriendo, 2) is None
 
 
 def test_rr_desaloja_al_cumplir_el_quantum(crear_proceso):
     planificador = RoundRobin(3)
     corriendo = crear_proceso()
 
-    assert planificador.debe_desalojar(corriendo, 3)
+    assert planificador.debe_desalojar(corriendo, 3) == Causa.QUANTUM
 
 
 def test_rr_devuelve_los_procesos_en_el_orden_que_entraron(crear_proceso):
@@ -131,4 +132,44 @@ def test_spn_nunca_desaloja(crear_proceso):
     planificador = SPN()
     corriendo = crear_proceso()
 
-    assert not planificador.debe_desalojar(corriendo, 100)
+    assert planificador.debe_desalojar(corriendo, 100) is None
+
+
+def test_srtn_elige_por_restante_no_por_duracion(crear_proceso):
+    planificador = SRTN()
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 5)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 3)])
+    for _ in range(4):
+        p1.consumir_tick()  # a p1 le queda 1
+    
+    planificador.agregar_listo(p2)
+    planificador.agregar_listo(p1)
+
+    assert planificador.elegir_proximo() is p1
+
+
+def test_srtn_desaloja_si_hay_uno_con_menos_restante(crear_proceso):
+    planificador = SRTN()
+    corriendo = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 5)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)])
+
+    planificador.agregar_listo(p2)
+
+    assert planificador.debe_desalojar(corriendo, 0) == Causa.APROPIACION
+
+
+def test_srtn_no_desaloja_con_empate(crear_proceso):
+    planificador = SRTN()
+    corriendo = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 3)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 3)])
+
+    planificador.agregar_listo(p2)
+
+    assert planificador.debe_desalojar(corriendo, 0) is None
+
+
+def test_srtn_no_desaloja_con_la_cola_vacia(crear_proceso):
+    planificador = SRTN()
+    corriendo = crear_proceso()
+
+    assert planificador.debe_desalojar(corriendo, 0) is None

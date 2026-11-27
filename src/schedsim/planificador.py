@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections import deque
+from schedsim.eventos import Causa
 
 
 class Planificador(ABC):
@@ -30,7 +31,7 @@ class FCFS(Planificador):
         return self._cola.popleft()
 
     def debe_desalojar(self, corriendo, ticks_en_cpu):
-        return False
+        return None
 
 
 class RoundRobin(FCFS):
@@ -41,7 +42,9 @@ class RoundRobin(FCFS):
         self.quantum = quantum
     
     def debe_desalojar(self, corriendo, ticks_en_cpu):
-        return ticks_en_cpu >= self.quantum
+        if ticks_en_cpu >= self.quantum:
+            return Causa.QUANTUM
+        return None
 
 
 class SPN(Planificador):
@@ -62,4 +65,17 @@ class SPN(Planificador):
         return (proceso.rafaga_actual.duracion, -proceso.prioridad)
     
     def debe_desalojar(self, corriendo, ticks_en_cpu):
-        return False
+        return None
+
+
+class SRTN(SPN):
+    def _criterio(self, proceso):
+        return (proceso.restante, -proceso.prioridad)
+    
+    def debe_desalojar(self, corriendo, ticks_en_cpu):
+        if not self._cola:
+            return None
+        mejor = min(self._cola, key=self._criterio)
+        if self._criterio(mejor) < self._criterio(corriendo):
+            return Causa.APROPIACION
+        return None

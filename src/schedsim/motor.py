@@ -70,13 +70,7 @@ class Motor:
             self._resultado = None
         
         # 3. Corriendo -> Listo
-        if self._corriendo is not None and self._planificador.debe_desalojar(
-            self._corriendo, self._ticks_en_cpu
-        ):
-            self._registrar(TipoEvento.TIEMPO_AGOTADO, self._corriendo, Causa.QUANTUM)
-            self._planificador.agregar_listo(self._corriendo)
-            self._corriendo = None
-            self._resultado = None
+        self._revisar_desalojo()
 
         # 4. Bloqueado -> Listo
         for p in sorted(self._fin_es, key=lambda p: p.pid):
@@ -97,6 +91,16 @@ class Motor:
             if p is not None:
                 self._despachando = True
                 self._encolar_tarea(TipoTarea.TCP, p)
+
+    def _revisar_desalojo(self):
+        if self._corriendo is None:
+            return
+        causa = self._planificador.debe_desalojar(self._corriendo, self._ticks_en_cpu)
+        if causa is not None:
+            self._registrar(TipoEvento.TIEMPO_AGOTADO, self._corriendo, causa)
+            self._planificador.agregar_listo(self._corriendo)
+            self._corriendo = None
+            self._resultado = None   
 
     def _encolar_tarea(self, tipo, proceso):
         self._tareas.append(TareaSO(tipo, proceso, self._duraciones[tipo]))
