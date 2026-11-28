@@ -402,6 +402,7 @@
 
         /* Eventos */
         #eventos {
+            position: relative;
             font-family: var(--mono);
             font-size: .82rem;
             max-height: 320px;
@@ -817,8 +818,10 @@ C,2,1,1,0,10</textarea>
                 const clase = e.tick < tickActual ? "pasado" : e.tick === tickActual ? "ahora" : "futuro";
                 return `<div class="linea ${clase}">${escapar(e.texto)}</div>`;
             }).join("");
-            const ahora = $("eventos").querySelector(".ahora");
-            if (ahora) ahora.scrollIntoView({ block: "nearest" });
+              // Se desplaza solo la caja de eventos, no la página entera
+            const caja = $("eventos");
+            const ahora = caja.querySelector(".ahora");
+            if (ahora) caja.scrollTop = ahora.offsetTop - caja.clientHeight / 2;
         }
 
         function reproducir() {
