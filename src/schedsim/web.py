@@ -5,6 +5,7 @@ from schedsim.metricas import calcular_metricas
 from schedsim.motor import Motor
 from schedsim.programa import POLITICAS, crear_planificador
 from schedsim.salidas import describir_evento
+from schedsim.process import Proceso, TipoRafaga
 
 
 def simular(datos):
@@ -55,14 +56,61 @@ def comparar(datos):
     return {"comparacion": comparacion}
 
 
+def texto_a_lista(datos):
+    try:
+        procesos = _leer_procesos(datos)
+    except ValueError as error:
+        return {"error": str(error)}
+    return {"procesos": [_proceso_a_dict(p) for p in procesos]}
+
+
 def _leer_procesos(datos):
-    texto = datos.get("procesos", "")
-    if not isinstance(texto, str):
-        raise ValueError("procesos debe ser un texto con una línea por proceso")
-    procesos = leer_procesos(texto.splitlines())
+    entrada = datos.get("procesos", "")
+    if isinstance(entrada, str):
+        procesos = leer_procesos(entrada.splitlines())
+    elif isinstance(entrada, list):
+        procesos = _procesos_de_lista(entrada)
+    else:
+        raise ValueError("procesos debe ser un texto o una lista de procesos")
     if not procesos:
         raise ValueError("no hay procesos")
     return procesos
+
+
+def _procesos_de_lista(lista):
+    procesos = []
+    nombres = set()
+    for numero, item in enumerate(lista, start=1):
+        if not isinstance(item, dict) or not isinstance(item.get("rafagas"), list):
+            raise ValueError(f"proceso {numero}: debe tener nombre, arribo, prioridad y una lista de ráfagas")
+        rafagas = [
+            (TipoRafaga.CPU if i % 2 == 0 else TipoRafaga.IO, duracion)
+            for i, duracion in enumerate(item["rafagas"])
+        ]
+        try:
+            proceso = Proceso(
+                pid=numero,
+                nombre=item.get("nombre"),
+                tiempo_llegada=item.get("arribo"),
+                prioridad=item.get("prioridad"),
+                rafagas=rafagas,
+            )
+        except ValueError as error:
+            raise ValueError(f"proceso {numero}: {error}") from None
+        if proceso.nombre in nombres:
+            raise ValueError(f"proceso {numero}: el nombre {proceso.nombre} está repetido")
+        nombres.add(proceso.nombre)
+        procesos.append(proceso)
+    return procesos
+
+
+def _proceso_a_dict(proceso):
+    return {
+        "nombre": proceso.nombre,
+        "arribo": proceso.tiempo_llegada,
+        "prioridad": proceso.prioridad,
+        "rafagas": [r.duracion for r in proceso.rafagas],
+    }
 
 
 def _leer_politica(datos):

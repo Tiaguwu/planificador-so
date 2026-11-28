@@ -153,6 +153,85 @@
             min-height: 1.5em;
         }
 
+        /* Pestañas y editor */
+        .pestanas {
+            display: flex;
+            gap: 6px;
+        }
+
+        .pestana {
+            padding: 5px 12px;
+        }
+
+        .pestana[aria-selected="true"] {
+            background: var(--fg);
+            color: var(--bg);
+            border-color: var(--fg);
+        }
+
+        table.editor {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: .88rem;
+        }
+
+        table.editor th {
+            text-align: left;
+            color: var(--muted);
+            font-weight: 400;
+            font-size: .78rem;
+            padding: 4px 6px;
+        }
+
+        table.editor td {
+            padding: 4px 6px;
+            border-top: 1px solid var(--line);
+            vertical-align: middle;
+        }
+
+        table.editor input {
+            width: 5.5em;
+            padding: 4px 6px;
+        }
+
+        table.editor input.nombre {
+            width: 7em;
+        }
+
+        .rafagas {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .rafaga {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            border-radius: 6px;
+            padding: 2px 4px 2px 8px;
+            font-size: .78rem;
+        }
+
+        .rafaga.cpu {
+            background: var(--sunk);
+        }
+
+        .rafaga.es {
+            background: repeating-linear-gradient(45deg, var(--sunk) 0 4px, transparent 4px 8px);
+            border: 1px dashed var(--line);
+        }
+
+        .rafaga input {
+            width: 3.6em;
+        }
+
+        button.chico {
+            padding: 2px 8px;
+            font-size: .8rem;
+        }
+
         /* Reproducción */
         .controles {
             display: flex;
@@ -399,12 +478,40 @@
         <section>
             <h2>Datos de la tanda</h2>
             <div class="formulario">
-                <label>Procesos (una línea por proceso: nombre, arribo, ráfagas de CPU, duración CPU, duración E/S,
-                    prioridad)
-                    <textarea id="procesos" spellcheck="false">A,0,2,3,2,1
+                <div style="display:grid;gap:8px;align-content:start;min-width:0">
+                    <div class="pestanas" role="tablist">
+                        <button class="pestana" id="pestanaEditor" role="tab" aria-selected="true">Editor</button>
+                        <button class="pestana" id="pestanaTexto" role="tab" aria-selected="false">Formato txt</button>
+                    </div>
+                    <div id="modoEditor">
+                        <div style="overflow-x:auto">
+                            <table class="editor">
+                                <thead>
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Arribo</th>
+                                        <th>Prioridad</th>
+                                        <th>Ráfagas (empieza y termina con CPU)</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="filasEditor"></tbody>
+                            </table>
+                        </div>
+                        <button id="agregarProceso" class="chico" style="margin-top:8px">+ Agregar proceso</button>
+                    </div>
+                    <div id="modoTexto" hidden>
+                        <label>Una línea por proceso: nombre, arribo, ráfagas de CPU, duración CPU, duración E/S,
+                            prioridad
+                            <textarea id="procesos" spellcheck="false">A,0,2,3,2,1
 B,1,1,4,0,50
 C,2,1,1,0,10</textarea>
-                </label>
+                        </label>
+                        <button id="pasarAlEditor" class="chico" style="margin-top:8px">Pasar al editor</button>
+                        <p class="nota">En este formato todas las ráfagas de CPU de un proceso duran lo mismo, y todas
+                            sus E/S también.</p>
+                    </div>
+                </div>
                 <div class="campos">
                     <label class="ancho">Política
                         <select id="politica">
@@ -471,9 +578,16 @@ C,2,1,1,0,10</textarea>
 
     <script>
         const $ = (id) => document.getElementById(id);
+        const escapar = (texto) => String(texto).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
         const COLORES = ["#3d7ad6", "#c2410c", "#2f8f5b", "#8b46c9", "#b8860b", "#c23b7a", "#0f8a8a", "#6d6d2a"];
 
         let resultado = null;   // última respuesta de /api/simular
+        let modo = "editor";    // "editor" o "texto"
+        let procesosEditor = [
+            { nombre: "A", arribo: 0, prioridad: 1, rafagas: [3, 2, 3] },
+            { nombre: "B", arribo: 1, prioridad: 50, rafagas: [4] },
+            { nombre: "C", arribo: 2, prioridad: 10, rafagas: [1] },
+        ];
         let tickActual = 0;
         let temporizador = null;
 
@@ -481,7 +595,7 @@ C,2,1,1,0,10</textarea>
 
         function leerFormulario() {
             return {
-                procesos: $("procesos").value,
+                procesos: modo === "editor" ? procesosEditor : $("procesos").value,
                 politica: $("politica").value,
                 tip: Number($("tip").value),
                 tfp: Number($("tfp").value),
@@ -527,6 +641,84 @@ C,2,1,1,0,10</textarea>
             espera = setTimeout(recalcular, 250);
         }
 
+        // ---------- Editor de procesos ----------
+
+        function dibujarEditor() {
+            $("filasEditor").innerHTML = procesosEditor.map((p, i) => {
+                const rafagas = p.rafagas.map((d, j) => {
+                    const esCpu = j % 2 === 0;
+                    const quitar = esCpu ? "" : `<button class="chico" data-quitar-par="${i},${j}" title="Quitar esta E/S y la CPU siguiente">✕</button>`;
+                    return `<span class="rafaga ${esCpu ? "cpu" : "es"}">${esCpu ? "CPU" : "E/S"}
+        <input type="number" min="1" value="${d}" data-rafaga="${i},${j}" aria-label="${esCpu ? "CPU" : "E/S"} ${j + 1} de ${escapar(p.nombre)}">${quitar}</span>`;
+                }).join("");
+                return `<tr>
+      <td><input class="nombre" value="${escapar(p.nombre)}" data-campo="${i},nombre" aria-label="Nombre"></td>
+      <td><input type="number" min="0" value="${p.arribo}" data-campo="${i},arribo" aria-label="Arribo de ${p.nombre}"></td>
+      <td><input type="number" min="1" max="100" value="${p.prioridad}" data-campo="${i},prioridad" aria-label="Prioridad de ${p.nombre}"></td>
+      <td><div class="rafagas">${rafagas}<button class="chico" data-agregar-par="${i}">+ E/S y CPU</button></div></td>
+      <td><button class="chico" data-quitar-proceso="${i}" title="Quitar proceso">✕</button></td>
+    </tr>`;
+            }).join("");
+        }
+
+        $("filasEditor").addEventListener("input", (e) => {
+            const campo = e.target.dataset.campo;
+            const rafaga = e.target.dataset.rafaga;
+            if (campo) {
+                const [i, nombre] = campo.split(",");
+                procesosEditor[i][nombre] = nombre === "nombre" ? e.target.value : Number(e.target.value);
+            } else if (rafaga) {
+                const [i, j] = rafaga.split(",").map(Number);
+                procesosEditor[i].rafagas[j] = Number(e.target.value);
+            }
+            recalcularPronto();
+        });
+
+        $("filasEditor").addEventListener("click", (e) => {
+            const d = e.target.dataset;
+            if (d.agregarPar !== undefined) {
+                procesosEditor[d.agregarPar].rafagas.push(1, 1);
+            } else if (d.quitarPar !== undefined) {
+                const [i, j] = d.quitarPar.split(",").map(Number);
+                procesosEditor[i].rafagas.splice(j, 2);
+            } else if (d.quitarProceso !== undefined) {
+                procesosEditor.splice(Number(d.quitarProceso), 1);
+            } else {
+                return;
+            }
+            dibujarEditor();
+            recalcularPronto();
+        });
+
+        $("agregarProceso").addEventListener("click", () => {
+            procesosEditor.push({ nombre: `P${procesosEditor.length + 1}`, arribo: 0, prioridad: 1, rafagas: [1] });
+            dibujarEditor();
+            recalcularPronto();
+        });
+
+        function cambiarModo(nuevo) {
+            modo = nuevo;
+            $("modoEditor").hidden = modo !== "editor";
+            $("modoTexto").hidden = modo !== "texto";
+            $("pestanaEditor").setAttribute("aria-selected", modo === "editor");
+            $("pestanaTexto").setAttribute("aria-selected", modo === "texto");
+            recalcularPronto();
+        }
+
+        $("pestanaEditor").addEventListener("click", () => cambiarModo("editor"));
+        $("pestanaTexto").addEventListener("click", () => cambiarModo("texto"));
+
+        $("pasarAlEditor").addEventListener("click", async () => {
+            const respuesta = await pedir("/api/procesos", { procesos: $("procesos").value });
+            if (respuesta.error) {
+                $("error").textContent = respuesta.error;
+                return;
+            }
+            procesosEditor = respuesta.procesos;
+            dibujarEditor();
+            cambiarModo("editor");
+        });
+
         // ---------- Gantt ----------
 
         function colorDe(indice) {
@@ -555,7 +747,7 @@ C,2,1,1,0,10</textarea>
             html += "</tr>";
 
             procesos.forEach((p, i) => {
-                html += `<tr><th class="fila">${p.nombre}</th>`;
+                html += `<tr><th class="fila">${escapar(p.nombre)}</th>`;
                 historial.forEach((r) => {
                     const estado = r.estados[i];
                     const titulo = `t=${r.tick}: ${p.nombre} ${estado.toLowerCase()}`;
@@ -623,7 +815,7 @@ C,2,1,1,0,10</textarea>
         function dibujarEventos() {
             $("eventos").innerHTML = resultado.eventos.map((e) => {
                 const clase = e.tick < tickActual ? "pasado" : e.tick === tickActual ? "ahora" : "futuro";
-                return `<div class="linea ${clase}">${e.texto}</div>`;
+                return `<div class="linea ${clase}">${escapar(e.texto)}</div>`;
             }).join("");
             const ahora = $("eventos").querySelector(".ahora");
             if (ahora) ahora.scrollIntoView({ block: "nearest" });
@@ -684,6 +876,7 @@ C,2,1,1,0,10</textarea>
 
         // ---------- Conexiones ----------
 
+        dibujarEditor();
         ["procesos", "politica", "tip", "tfp", "tcp", "quantum"].forEach((id) =>
             $(id).addEventListener("input", recalcularPronto));
         $("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value)); });
