@@ -21,6 +21,21 @@ class TipoTarea(Enum):
     TCP = auto()
 
 
+class UsoCPU(Enum):
+    DESOCUPADA = auto()
+    SO = auto()
+    PROCESO = auto()
+
+
+@dataclass(frozen=True)
+class RegistroTick:
+    tick:int
+    cpu: UsoCPU
+    pid: int | None
+    tarea: TipoTarea | None
+    estados: dict
+
+
 @dataclass
 class TareaSO:
     tipo: TipoTarea
@@ -47,6 +62,7 @@ class Motor:
         self._bloqueados = []
         self._fin_es = []
         self._ticks_en_cpu = 0
+        self._historial = []
     
     def ejecutar(self, hasta=None):
         while True:
@@ -56,6 +72,10 @@ class Motor:
             self._ejecutar_intervalo()
             self._t += 1
     
+    @property
+    def historial(self):
+        return tuple(self._historial)
+
     def _registrar(self, tipo, proceso, causa=None):
         self._eventos.append(Evento(self._t, tipo, proceso.pid, causa))
         if tipo in ESTADO_TRAS_EVENTO:
@@ -140,6 +160,8 @@ class Motor:
             self._terminados += 1
 
     def _ejecutar_intervalo(self):
+        self._anotar_tick()
+
         # CPU
         if self._tareas:
             self._tareas[0].restante -= 1
@@ -152,3 +174,14 @@ class Motor:
             if p.consumir_tick() == ResultadoTick.ES_COMPLETADA:
                 self._bloqueados.remove(p)
                 self._fin_es.append(p)
+    
+    def _anotar_tick(self):
+        if self._tareas:
+            tarea = self._tareas[0]
+            uso, pid, tipo_tarea = UsoCPU.SO, tarea.proceso.pid, tarea.tipo
+        elif self._corriendo is not None:
+            uso, pid, tipo_tarea = UsoCPU.PROCESO, self._corriendo.pid, None
+        else:
+            uso, pid, tipo_tarea = UsoCPU.DESOCUPADA, None, None
+        estados = {p.pid: p.estado for p in self._procesos}
+        self._historial.append(RegistroTick(self._t, uso, pid, tipo_tarea, estados))

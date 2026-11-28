@@ -1,6 +1,6 @@
 import pytest
 from schedsim.eventos import Evento, TipoEvento, Causa
-from schedsim.motor import Motor
+from schedsim.motor import Motor, UsoCPU, TipoTarea
 from schedsim.planificador import FCFS, RoundRobin, SPN, SRTN, Prioridad
 from schedsim.process import TipoRafaga, EstadoProceso
 
@@ -279,3 +279,37 @@ def test_al_terminar_todos_estan_terminados(crear_proceso):
 
     assert p1.estado == EstadoProceso.TERMINADO
     assert p2.estado == EstadoProceso.TERMINADO
+
+
+def test_historial_de_un_proceso_con_es(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 1)])
+    motor = Motor([p1], FCFS(), tip=1, tfp=1, tcp=1)
+
+    motor.ejecutar()
+
+    historial = motor.historial
+    assert [r.tick for r in historial] == list(range(10))
+    assert [(r.cpu, r.pid, r.tarea) for r in historial] == [
+        (UsoCPU.SO, 1, TipoTarea.TIP),
+        (UsoCPU.SO, 1, TipoTarea.TCP),
+        (UsoCPU.PROCESO, 1, None),
+        (UsoCPU.PROCESO, 1, None),
+        (UsoCPU.DESOCUPADA, None, None),
+        (UsoCPU.DESOCUPADA, None, None),
+        (UsoCPU.DESOCUPADA, None, None),
+        (UsoCPU.SO, 1, TipoTarea.TCP),
+        (UsoCPU.PROCESO, 1, None),
+        (UsoCPU.SO, 1, TipoTarea.TFP),
+    ]
+    assert [r.estados[1] for r in historial] == [
+        EstadoProceso.NUEVO,
+        EstadoProceso.LISTO,
+        EstadoProceso.EJECUTANDO,
+        EstadoProceso.EJECUTANDO,
+        EstadoProceso.BLOQUEADO,
+        EstadoProceso.BLOQUEADO,
+        EstadoProceso.BLOQUEADO,
+        EstadoProceso.LISTO,
+        EstadoProceso.EJECUTANDO,
+        EstadoProceso.TERMINADO,
+    ]
