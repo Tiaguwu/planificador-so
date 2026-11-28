@@ -3,12 +3,699 @@
 
 <head>
     <meta charset="utf-8">
-    <title>schedsim</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>schedsim · Simulador de planificación</title>
+    <style>
+        :root {
+            --bg: #f3f5f8;
+            --panel: #ffffff;
+            --sunk: #e8ecf1;
+            --line: #cfd6df;
+            --fg: #19222c;
+            --muted: #5b6876;
+            --accent: #b85f00;
+            --error: #b3372f;
+            --listo: #f2d398;
+            --bloqueado: #9aa6b2;
+            --so: #4a5563;
+            --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #12171d;
+                --panel: #1a2129;
+                --sunk: #232c36;
+                --line: #34414e;
+                --fg: #e4e9ee;
+                --muted: #9aa8b6;
+                --accent: #f0a040;
+                --error: #ef7a70;
+                --listo: #6b5426;
+                --bloqueado: #55616d;
+                --so: #a7b1bc;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--fg);
+            font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+
+        header {
+            background: var(--panel);
+            border-bottom: 1px solid var(--line);
+            padding: 16px 24px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.4rem;
+        }
+
+        header p {
+            margin: 2px 0 0;
+            color: var(--muted);
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px 24px;
+            display: grid;
+            gap: 20px;
+        }
+
+        section {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 16px;
+            display: grid;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.05rem;
+        }
+
+        .nota {
+            color: var(--muted);
+            font-size: .85rem;
+            margin: 0;
+        }
+
+        /* Formulario */
+        .formulario {
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+            gap: 16px;
+        }
+
+        @media (max-width: 760px) {
+            .formulario {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        label {
+            display: grid;
+            gap: 4px;
+            font-size: .85rem;
+            color: var(--muted);
+        }
+
+        textarea,
+        input,
+        select {
+            font: inherit;
+            font-family: var(--mono);
+            font-size: .9rem;
+            color: var(--fg);
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 7px 9px;
+        }
+
+        textarea {
+            min-height: 150px;
+            resize: vertical;
+        }
+
+        .campos {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            align-content: start;
+        }
+
+        .campos .ancho {
+            grid-column: 1 / -1;
+        }
+
+        input:disabled {
+            opacity: .45;
+        }
+
+        #error {
+            color: var(--error);
+            font-weight: 600;
+            margin: 0;
+            min-height: 1.5em;
+        }
+
+        /* Reproducción */
+        .controles {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            font: inherit;
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--line);
+            background: var(--bg);
+            color: var(--fg);
+            cursor: pointer;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+        }
+
+        #tick {
+            flex: 1 1 200px;
+        }
+
+        #tickTexto {
+            font-family: var(--mono);
+            min-width: 7ch;
+        }
+
+        /* Gantt */
+        .gantt-caja {
+            overflow-x: auto;
+        }
+
+        table.gantt {
+            border-collapse: collapse;
+            font-family: var(--mono);
+            font-size: .75rem;
+        }
+
+        table.gantt th,
+        table.gantt td {
+            padding: 0;
+            text-align: center;
+        }
+
+        table.gantt th.fila {
+            text-align: right;
+            padding-right: 8px;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        table.gantt thead th {
+            color: var(--muted);
+            font-weight: 400;
+            min-width: 22px;
+            height: 18px;
+        }
+
+        table.gantt td {
+            width: 22px;
+            min-width: 22px;
+            height: 24px;
+            border: 1px solid var(--panel);
+        }
+
+        table.gantt td.futuro {
+            visibility: hidden;
+        }
+
+        table.gantt .actual {
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
+
+        td.listo {
+            background: var(--listo);
+        }
+
+        td.bloqueado {
+            background: repeating-linear-gradient(45deg, var(--bloqueado) 0 3px, transparent 3px 6px);
+        }
+
+        td.so {
+            background: var(--so);
+            color: var(--panel);
+            font-weight: 600;
+        }
+
+        .leyenda {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            font-size: .8rem;
+            color: var(--muted);
+        }
+
+        .leyenda i {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            vertical-align: -2px;
+            margin-right: 4px;
+        }
+
+        /* Estado en el tick actual */
+        .estado {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+        }
+
+        .dato {
+            background: var(--sunk);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: .88rem;
+        }
+
+        .dato b {
+            display: block;
+            font-size: .72rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+        }
+
+        /* Tablas de resultados */
+        .columnas {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        table.datos {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: .9rem;
+        }
+
+        table.datos th,
+        table.datos td {
+            padding: 5px 8px;
+            border-bottom: 1px solid var(--line);
+            text-align: right;
+        }
+
+        table.datos th:first-child,
+        table.datos td:first-child {
+            text-align: left;
+        }
+
+        table.datos th {
+            color: var(--muted);
+            font-size: .75rem;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+
+        table.datos td {
+            font-family: var(--mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Eventos */
+        #eventos {
+            font-family: var(--mono);
+            font-size: .82rem;
+            max-height: 320px;
+            overflow-y: auto;
+            background: var(--sunk);
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin: 0;
+            white-space: pre;
+        }
+
+        #eventos .linea.pasado {
+            color: var(--muted);
+        }
+
+        #eventos .linea.ahora {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        #eventos .linea.futuro {
+            display: none;
+        }
+
+        /* Comparación */
+        .barra {
+            display: grid;
+            grid-template-columns: 15em minmax(0, 1fr) 11em;
+            gap: 10px;
+            align-items: center;
+            font-size: .85rem;
+        }
+
+        @media (max-width: 760px) {
+            .barra {
+                grid-template-columns: 8em minmax(0, 1fr) 8em;
+            }
+        }
+
+        .barra .pista {
+            height: 14px;
+            background: var(--sunk);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .barra .pista i {
+            display: block;
+            height: 100%;
+            background: var(--muted);
+        }
+
+        .barra.elegida {
+            font-weight: 700;
+        }
+
+        .barra.elegida .pista i {
+            background: var(--accent);
+        }
+
+        .barra span:last-child {
+            font-family: var(--mono);
+        }
+    </style>
 </head>
 
 <body>
-    <h1>schedsim</h1>
-    <p>La página está en construcción.</p>
+    <header>
+        <h1>schedsim</h1>
+        <p>Simulador de planificación de procesos · monoprocesador · TIP, TFP y TCP</p>
+    </header>
+
+    <main>
+        <section>
+            <h2>Datos de la tanda</h2>
+            <div class="formulario">
+                <label>Procesos (una línea por proceso: nombre, arribo, ráfagas de CPU, duración CPU, duración E/S,
+                    prioridad)
+                    <textarea id="procesos" spellcheck="false">A,0,2,3,2,1
+B,1,1,4,0,50
+C,2,1,1,0,10</textarea>
+                </label>
+                <div class="campos">
+                    <label class="ancho">Política
+                        <select id="politica">
+                            <option value="a">FCFS (First Come First Served)</option>
+                            <option value="b">Prioridad externa</option>
+                            <option value="c">Round Robin</option>
+                            <option value="d">SPN (Shortest Process Next)</option>
+                            <option value="e">SRTN (Shortest Remaining Time Next)</option>
+                        </select>
+                    </label>
+                    <label>TIP <input id="tip" type="number" min="0" value="1"></label>
+                    <label>TFP <input id="tfp" type="number" min="0" value="1"></label>
+                    <label>TCP <input id="tcp" type="number" min="0" value="1"></label>
+                    <label>Quantum (RR) <input id="quantum" type="number" min="1" value="2"></label>
+                </div>
+            </div>
+            <p id="error" role="alert"></p>
+            <p class="nota">La simulación se recalcula sola cada vez que cambiás un dato.</p>
+        </section>
+
+        <section>
+            <h2>Diagrama de Gantt</h2>
+            <div class="controles">
+                <button id="inicio" title="Ir al principio">⏮</button>
+                <button id="atras" title="Un tick atrás">◀</button>
+                <button id="play">▶ Reproducir</button>
+                <button id="adelante" title="Un tick adelante">▶</button>
+                <button id="fin" title="Ir al final">⏭</button>
+                <input id="tick" type="range" min="0" max="0" value="0" aria-label="Tick">
+                <span id="tickTexto"></span>
+                <label style="display:flex;align-items:center;gap:6px">Velocidad
+                    <select id="velocidad">
+                        <option value="900">lenta</option>
+                        <option value="450" selected>normal</option>
+                        <option value="150">rápida</option>
+                    </select>
+                </label>
+            </div>
+            <div class="gantt-caja">
+                <table class="gantt" id="gantt"></table>
+            </div>
+            <div class="leyenda" id="leyenda"></div>
+            <div class="estado" id="estado"></div>
+        </section>
+
+        <div class="columnas">
+            <section>
+                <h2>Indicadores</h2>
+                <div id="metricas"></div>
+            </section>
+            <section>
+                <h2>Eventos</h2>
+                <pre id="eventos"></pre>
+            </section>
+        </div>
+
+        <section>
+            <h2>Comparación de los cinco algoritmos (TMRt)</h2>
+            <div id="comparacion" style="display:grid;gap:6px"></div>
+            <p class="nota">Mismos procesos y tiempos del SO. La barra resaltada es la política elegida; ★ marca el
+                menor tiempo medio de retorno.</p>
+        </section>
+    </main>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const COLORES = ["#3d7ad6", "#c2410c", "#2f8f5b", "#8b46c9", "#b8860b", "#c23b7a", "#0f8a8a", "#6d6d2a"];
+
+        let resultado = null;   // última respuesta de /api/simular
+        let tickActual = 0;
+        let temporizador = null;
+
+        // ---------- Pedidos al servidor ----------
+
+        function leerFormulario() {
+            return {
+                procesos: $("procesos").value,
+                politica: $("politica").value,
+                tip: Number($("tip").value),
+                tfp: Number($("tfp").value),
+                tcp: Number($("tcp").value),
+                quantum: Number($("quantum").value),
+            };
+        }
+
+        async function pedir(ruta, datos) {
+            const respuesta = await fetch(ruta, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(datos),
+            });
+            return respuesta.json();
+        }
+
+        async function recalcular() {
+            const datos = leerFormulario();
+            $("quantum").disabled = datos.politica !== "c";
+            const [sim, comp] = await Promise.all([
+                pedir("/api/simular", datos),
+                pedir("/api/comparar", datos),
+            ]);
+            if (sim.error) {
+                $("error").textContent = sim.error;
+                return;
+            }
+            $("error").textContent = "";
+            resultado = sim;
+            detener();
+            const ultimo = resultado.historial.length - 1;
+            $("tick").max = Math.max(ultimo, 0);
+            dibujarGantt();
+            irA(ultimo);
+            dibujarMetricas();
+            if (!comp.error) dibujarComparacion(comp.comparacion, datos.politica);
+        }
+
+        let espera = null;
+        function recalcularPronto() {
+            clearTimeout(espera);
+            espera = setTimeout(recalcular, 250);
+        }
+
+        // ---------- Gantt ----------
+
+        function colorDe(indice) {
+            return COLORES[indice % COLORES.length];
+        }
+
+        function dibujarGantt() {
+            const { procesos, historial } = resultado;
+            const indicePorPid = Object.fromEntries(procesos.map((p, i) => [p.pid, i]));
+            let html = "<thead><tr><th></th>";
+            historial.forEach((r) => { html += `<th data-t="${r.tick}">${r.tick}</th>`; });
+            html += "</tr></thead><tbody>";
+
+            html += '<tr><th class="fila">CPU</th>';
+            historial.forEach((r) => {
+                if (r.cpu === "SO") {
+                    const nombre = procesos[indicePorPid[r.pid]].nombre;
+                    html += `<td class="so" data-t="${r.tick}" title="t=${r.tick}: ${r.tarea} de ${nombre}">${r.tarea[1]}</td>`;
+                } else if (r.cpu === "PROCESO") {
+                    const i = indicePorPid[r.pid];
+                    html += `<td data-t="${r.tick}" style="background:${colorDe(i)}" title="t=${r.tick}: ejecuta ${procesos[i].nombre}"></td>`;
+                } else {
+                    html += `<td data-t="${r.tick}" title="t=${r.tick}: CPU desocupada"></td>`;
+                }
+            });
+            html += "</tr>";
+
+            procesos.forEach((p, i) => {
+                html += `<tr><th class="fila">${p.nombre}</th>`;
+                historial.forEach((r) => {
+                    const estado = r.estados[i];
+                    const titulo = `t=${r.tick}: ${p.nombre} ${estado.toLowerCase()}`;
+                    if (estado === "EJECUTANDO") {
+                        // Ejecutando pero con la CPU en manos del SO (TIP que interrumpe): se dibuja como listo
+                        const corre = r.cpu === "PROCESO" && r.pid === p.pid;
+                        const estilo = corre ? `style="background:${colorDe(i)}"` : 'class="listo"';
+                        html += `<td data-t="${r.tick}" ${estilo} title="${titulo}${corre ? "" : " (interrumpido por el SO)"}"></td>`;
+                    } else if (estado === "LISTO") {
+                        html += `<td class="listo" data-t="${r.tick}" title="${titulo}"></td>`;
+                    } else if (estado === "BLOQUEADO") {
+                        html += `<td class="bloqueado" data-t="${r.tick}" title="${titulo}"></td>`;
+                    } else {
+                        html += `<td data-t="${r.tick}" title="${titulo}"></td>`;
+                    }
+                });
+                html += "</tr>";
+            });
+            $("gantt").innerHTML = html + "</tbody>";
+
+            $("leyenda").innerHTML =
+                procesos.map((p, i) => `<span><i style="background:${colorDe(i)}"></i>${p.nombre} ejecutando</span>`).join("") +
+                '<span><i class="listo" style="background:var(--listo)"></i>listo</span>' +
+                '<span><i style="background:repeating-linear-gradient(45deg,var(--bloqueado) 0 3px,transparent 3px 6px)"></i>bloqueado</span>' +
+                '<span><i style="background:var(--so)"></i>SO: I = TIP, C = TCP, F = TFP</span>' +
+                '<span><i style="background:var(--sunk)"></i>CPU desocupada</span>';
+        }
+
+        // ---------- Reproducción tick a tick ----------
+
+        function irA(t) {
+            if (!resultado) return;
+            const ultimo = resultado.historial.length - 1;
+            tickActual = Math.min(Math.max(t, 0), Math.max(ultimo, 0));
+            $("tick").value = tickActual;
+            $("tickTexto").textContent = `t = ${tickActual}`;
+            document.querySelectorAll("#gantt [data-t]").forEach((celda) => {
+                const t = Number(celda.dataset.t);
+                celda.classList.toggle("futuro", t > tickActual && celda.tagName === "TD");
+                celda.classList.toggle("actual", t === tickActual);
+            });
+            dibujarEstado();
+            dibujarEventos();
+        }
+
+        function dibujarEstado() {
+            const { procesos, historial, eventos } = resultado;
+            const r = historial[tickActual];
+            if (!r) { $("estado").innerHTML = ""; return; }
+            const nombre = (pid) => procesos.find((p) => p.pid === pid).nombre;
+            const conEstado = (e) => procesos.filter((p, i) => r.estados[i] === e).map((p) => p.nombre).join(", ") || "—";
+            let cpu = "desocupada";
+            if (r.cpu === "SO") cpu = `SO (${r.tarea} de ${nombre(r.pid)})`;
+            if (r.cpu === "PROCESO") cpu = nombre(r.pid);
+            const deEsteTick = eventos.filter((e) => e.tick === tickActual).length;
+            $("estado").innerHTML = `
+    <div class="dato"><b>CPU en [${tickActual}, ${tickActual + 1})</b>${cpu}</div>
+    <div class="dato"><b>Ejecutando</b>${conEstado("EJECUTANDO")}${r.cpu === "SO" && conEstado("EJECUTANDO") !== "—" ? " (interrumpido por el SO)" : ""}</div>
+    <div class="dato"><b>Listos</b>${conEstado("LISTO")}</div>
+    <div class="dato"><b>Bloqueados (E/S)</b>${conEstado("BLOQUEADO")}</div>
+    <div class="dato"><b>Terminados</b>${conEstado("TERMINADO")}</div>
+    <div class="dato"><b>Eventos en t = ${tickActual}</b>${deEsteTick}</div>`;
+        }
+
+        function dibujarEventos() {
+            $("eventos").innerHTML = resultado.eventos.map((e) => {
+                const clase = e.tick < tickActual ? "pasado" : e.tick === tickActual ? "ahora" : "futuro";
+                return `<div class="linea ${clase}">${e.texto}</div>`;
+            }).join("");
+            const ahora = $("eventos").querySelector(".ahora");
+            if (ahora) ahora.scrollIntoView({ block: "nearest" });
+        }
+
+        function reproducir() {
+            if (temporizador) { detener(); return; }
+            if (tickActual >= resultado.historial.length - 1) irA(0);
+            $("play").textContent = "⏸ Pausa";
+            temporizador = setInterval(() => {
+                if (tickActual >= resultado.historial.length - 1) { detener(); return; }
+                irA(tickActual + 1);
+            }, Number($("velocidad").value));
+        }
+
+        function detener() {
+            clearInterval(temporizador);
+            temporizador = null;
+            $("play").textContent = "▶ Reproducir";
+        }
+
+        // ---------- Indicadores y comparación ----------
+
+        function porcentaje(parte, total) {
+            return total ? (100 * parte / total).toFixed(2) + " %" : "—";
+        }
+
+        function dibujarMetricas() {
+            const m = resultado.metricas;
+            const filas = m.procesos.map((p) =>
+                `<tr><td>${p.nombre}</td><td>${p.retorno}</td><td>${p.retorno_normalizado.toFixed(2)}</td><td>${p.tiempo_listo}</td></tr>`).join("");
+            $("metricas").innerHTML = `
+    <table class="datos">
+      <thead><tr><th>Proceso</th><th>TRp</th><th>TRn</th><th>Listo</th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <table class="datos" style="margin-top:12px">
+      <tbody>
+        <tr><td>TRt (retorno de la tanda)</td><td>${m.retorno_tanda}</td><td></td></tr>
+        <tr><td>TMRt (retorno medio)</td><td>${m.retorno_medio.toFixed(2)}</td><td></td></tr>
+        <tr><td>CPU desocupada</td><td>${m.cpu_desocupada}</td><td>${porcentaje(m.cpu_desocupada, m.retorno_tanda)}</td></tr>
+        <tr><td>CPU usada por el SO</td><td>${m.cpu_so}</td><td>${porcentaje(m.cpu_so, m.retorno_tanda)}</td></tr>
+        <tr><td>CPU usada por procesos</td><td>${m.cpu_procesos}</td><td>${porcentaje(m.cpu_procesos, m.retorno_tanda)}</td></tr>
+      </tbody>
+    </table>`;
+        }
+
+        function dibujarComparacion(comparacion, elegida) {
+            const maximo = Math.max(...comparacion.map((c) => c.retorno_medio));
+            const mejor = Math.min(...comparacion.map((c) => c.retorno_medio));
+            $("comparacion").innerHTML = comparacion.map((c) => `
+    <div class="barra ${c.politica === elegida ? "elegida" : ""}">
+      <span>${c.nombre}</span>
+      <span class="pista"><i style="width:${maximo ? (100 * c.retorno_medio / maximo) : 0}%"></i></span>
+      <span>TMRt ${c.retorno_medio.toFixed(2)} · TRt ${c.retorno_tanda}${c.retorno_medio === mejor ? " ★" : ""}</span>
+    </div>`).join("");
+        }
+
+        // ---------- Conexiones ----------
+
+        ["procesos", "politica", "tip", "tfp", "tcp", "quantum"].forEach((id) =>
+            $(id).addEventListener("input", recalcularPronto));
+        $("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value)); });
+        $("inicio").addEventListener("click", () => { detener(); irA(0); });
+        $("fin").addEventListener("click", () => { detener(); irA(Infinity); });
+        $("atras").addEventListener("click", () => { detener(); irA(tickActual - 1); });
+        $("adelante").addEventListener("click", () => { detener(); irA(tickActual + 1); });
+        $("play").addEventListener("click", reproducir);
+        $("velocidad").addEventListener("change", () => { if (temporizador) { detener(); reproducir(); } });
+
+        recalcular();
+    </script>
 </body>
 
 </html>
