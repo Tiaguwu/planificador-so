@@ -1,7 +1,8 @@
+import pytest
 from schedsim.eventos import Evento, TipoEvento, Causa
 from schedsim.motor import Motor
 from schedsim.planificador import FCFS, RoundRobin, SPN, SRTN, Prioridad
-from schedsim.process import TipoRafaga
+from schedsim.process import TipoRafaga, EstadoProceso
 
 
 def test_un_proceso_sin_tiempos_del_so(crear_proceso):
@@ -235,3 +236,46 @@ def test_prioridad_mayor_desaloja_al_que_corre(crear_proceso):
         Evento(6, TipoEvento.LIBERAR, 1),
         Evento(6, TipoEvento.FIN_PROCESO, 1),
     ]
+
+
+@pytest.mark.parametrize(
+    "hasta, esperado",
+    [
+        (0, EstadoProceso.NUEVO),
+        (1, EstadoProceso.LISTO),
+        (2, EstadoProceso.EJECUTANDO),
+        (4, EstadoProceso.BLOQUEADO),
+        (6, EstadoProceso.BLOQUEADO),
+        (7, EstadoProceso.LISTO),
+        (8, EstadoProceso.EJECUTANDO),
+        (9, EstadoProceso.TERMINADO),
+    ]
+)
+def test_estado_de_un_proceso_con_es(crear_proceso, hasta, esperado):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2), (TipoRafaga.IO, 3), (TipoRafaga.CPU, 1)])
+    motor = Motor([p1], FCFS(), tip=1, tfp=1, tcp=1)
+
+    motor.ejecutar(hasta=hasta)
+
+    assert p1.estado == esperado
+
+
+def test_estado_tras_tiempo_agotado(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 3)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 2)])
+    motor = Motor([p1, p2], RoundRobin(2), tip=0, tfp=0, tcp=0)
+
+    motor.ejecutar(hasta=2)
+
+    assert p1.estado == EstadoProceso.LISTO
+    assert p2.estado == EstadoProceso.EJECUTANDO
+
+
+def test_al_terminar_todos_estan_terminados(crear_proceso):
+    p1 = crear_proceso(pid=1, rafagas=[(TipoRafaga.CPU, 2)])
+    p2 = crear_proceso(pid=2, rafagas=[(TipoRafaga.CPU, 1)], tiempo_llegada=5)
+
+    Motor([p1, p2], FCFS(), tip=1, tfp=1, tcp=1).ejecutar()
+
+    assert p1.estado == EstadoProceso.TERMINADO
+    assert p2.estado == EstadoProceso.TERMINADO

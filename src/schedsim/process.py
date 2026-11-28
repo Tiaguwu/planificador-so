@@ -85,6 +85,11 @@ class Proceso:
         self.restante = self.rafagas[0].duracion
         self.nombre = nombre if nombre is not None else f"P{pid}"
 
+
+    def cambiar_estado(self, nuevo):
+        self.estado = nuevo
+
+        
     @property
     def rafaga_actual(self):
         return self.rafagas[self._indice]

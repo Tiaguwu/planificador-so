@@ -1,0 +1,14 @@
+Por proceso
+Proceso      TRp     TRn  Listo
+A             11    1.83      3
+B              6    1.50      2
+C              6    6.00      5
+
+Tanda
+TRt = 11
+TMRt = 7.67
+
+Uso de CPU
+Desocupada      0 ticks    0.00 %
+SO              0 ticks    0.00 %
+Procesos       11 ticks  100.00 %

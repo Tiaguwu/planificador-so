@@ -1,3 +1,3 @@
-from schedism.programa import main
+from schedsim.programa import main
 
 main()

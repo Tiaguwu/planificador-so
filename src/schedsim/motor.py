@@ -3,7 +3,16 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 from schedsim.eventos import Causa, Evento, TipoEvento
-from schedsim.process import ResultadoTick
+from schedsim.process import EstadoProceso, Proceso, ResultadoTick
+
+ESTADO_TRAS_EVENTO = {
+    TipoEvento.ADMITIR: EstadoProceso.LISTO,
+    TipoEvento.DESPACHAR: EstadoProceso.EJECUTANDO,
+    TipoEvento.TIEMPO_AGOTADO: EstadoProceso.LISTO,
+    TipoEvento.ESPERAR_EVENTO: EstadoProceso.BLOQUEADO,
+    TipoEvento.OCURRE_EVENTO: EstadoProceso.LISTO,
+    TipoEvento.LIBERAR: EstadoProceso.TERMINADO,
+}
 
 
 class TipoTarea(Enum):
@@ -39,16 +48,18 @@ class Motor:
         self._fin_es = []
         self._ticks_en_cpu = 0
     
-    def ejecutar(self):
+    def ejecutar(self, hasta=None):
         while True:
             self._procesar_instante()
-            if self._terminados == len(self._procesos):
+            if self._terminados == len(self._procesos) or self._t == hasta:
                 return self._eventos
             self._ejecutar_intervalo()
             self._t += 1
     
     def _registrar(self, tipo, proceso, causa=None):
         self._eventos.append(Evento(self._t, tipo, proceso.pid, causa))
+        if tipo in ESTADO_TRAS_EVENTO:
+            proceso.cambiar_estado(ESTADO_TRAS_EVENTO[tipo])
     
 
     def _procesar_instante(self):

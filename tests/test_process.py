@@ -270,3 +270,11 @@ def test_proceso_que_agota_su_ultima_rafaga_esta_terminado(crear_proceso):
         p.consumir_tick()
 
     assert p.terminado
+
+
+def test_cambiar_estado(crear_proceso):
+    p = crear_proceso()
+
+    p.cambiar_estado(EstadoProceso.LISTO)
+
+    assert p.estado == EstadoProceso.LISTO
