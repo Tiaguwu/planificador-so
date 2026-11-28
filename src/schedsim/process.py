@@ -23,6 +23,20 @@ class ResultadoTick(Enum):
 class ProcesoTerminadoError(RuntimeError):
     pass
 
+class TransicionInvalidaError(RuntimeError):
+    pass
+
+
+TRANSICIONES_VALIDAS = {
+    (EstadoProceso.NUEVO, EstadoProceso.LISTO),
+    (EstadoProceso.LISTO, EstadoProceso.EJECUTANDO),
+    (EstadoProceso.EJECUTANDO, EstadoProceso.LISTO),
+    (EstadoProceso.EJECUTANDO, EstadoProceso.BLOQUEADO),
+    (EstadoProceso.BLOQUEADO, EstadoProceso.LISTO),
+    (EstadoProceso.EJECUTANDO, EstadoProceso.TERMINADO),
+}
+
+
 @dataclass(frozen=True)
 class Rafaga:
     tipo: TipoRafaga
@@ -87,6 +101,10 @@ class Proceso:
 
 
     def cambiar_estado(self, nuevo):
+        if (self.estado, nuevo) not in TRANSICIONES_VALIDAS:
+            raise TransicionInvalidaError(
+                f"{self.nombre}: transición inválida {self.estado.name} → {nuevo.name}"  
+            )
         self.estado = nuevo
 
         

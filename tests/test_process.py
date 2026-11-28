@@ -1,6 +1,6 @@
 import pytest
 
-from schedsim.process import TipoRafaga, Proceso, EstadoProceso, ResultadoTick, ProcesoTerminadoError
+from schedsim.process import TipoRafaga, Proceso, EstadoProceso, ResultadoTick, ProcesoTerminadoError, TransicionInvalidaError
 from conftest import RAFAGAS_VALIDAS
 
 
@@ -278,3 +278,41 @@ def test_cambiar_estado(crear_proceso):
     p.cambiar_estado(EstadoProceso.LISTO)
 
     assert p.estado == EstadoProceso.LISTO
+
+
+@pytest.mark.parametrize(
+    "origen, destino",
+    [
+        (EstadoProceso.NUEVO, EstadoProceso.LISTO),
+        (EstadoProceso.LISTO, EstadoProceso.EJECUTANDO),
+        (EstadoProceso.EJECUTANDO, EstadoProceso.LISTO),
+        (EstadoProceso.EJECUTANDO, EstadoProceso.BLOQUEADO),
+        (EstadoProceso.BLOQUEADO, EstadoProceso.LISTO),
+        (EstadoProceso.EJECUTANDO, EstadoProceso.TERMINADO),
+    ]
+)
+def test_transiciones_validas(crear_proceso, origen, destino):
+    p = crear_proceso()
+    p.estado = origen
+
+    p.cambiar_estado(destino)
+
+    assert p.estado == destino
+
+
+@pytest.mark.parametrize(
+    "origen, destino",
+    [
+        (EstadoProceso.NUEVO, EstadoProceso.EJECUTANDO),
+        (EstadoProceso.LISTO, EstadoProceso.BLOQUEADO),
+        (EstadoProceso.LISTO, EstadoProceso.TERMINADO),
+        (EstadoProceso.BLOQUEADO, EstadoProceso.EJECUTANDO),
+        (EstadoProceso.TERMINADO, EstadoProceso.LISTO),
+    ]
+)
+def test_transiciones_invalidas_se_rechazan(crear_proceso, origen, destino):
+    p = crear_proceso()
+    p.estado = origen
+
+    with pytest.raises(TransicionInvalidaError, match=destino.name):
+        p.cambiar_estado(destino)
