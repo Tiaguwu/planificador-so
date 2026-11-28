@@ -69,3 +69,28 @@ def test_escenario_2_con_tiempos_del_so():
 def test_trabajo_mas_grande_que_la_memoria():
     with pytest.raises(ValueError, match="pide 120"):
         Motor([Trabajo("A", 0, 3, 120)], FirstFit(), 100, seleccion=0, carga=0, liberacion=0)
+
+
+def test_historial_del_escenario_2():
+    from memsim.motor import EstadoTrabajo, TipoTarea
+
+    trabajos = [Trabajo("A", 0, 3, 60), Trabajo("B", 1, 2, 50)]
+    motor = Motor(trabajos, FirstFit(), 100, seleccion=1, carga=2, liberacion=1)
+    motor.ejecutar()
+
+    historial = motor.historial
+    assert [r.tick for r in historial] == list(range(13))
+    assert [(r.tarea.name if r.tarea else None, r.trabajo_tarea) for r in historial] == [
+        ("SELECCION", "A"), ("CARGA", "A"), ("CARGA", "A"),
+        (None, None), (None, None), (None, None),
+        ("LIBERACION", "A"), ("SELECCION", "B"), ("CARGA", "B"), ("CARGA", "B"),
+        (None, None), (None, None),
+        ("LIBERACION", "B"),
+    ]
+    E = EstadoTrabajo
+    assert [r.estados["B"] for r in historial] == [
+        E.NUEVO, E.EN_ESPERA, E.EN_ESPERA, E.EN_ESPERA, E.EN_ESPERA, E.EN_ESPERA, E.EN_ESPERA,
+        E.SELECCIONANDO, E.CARGANDO, E.CARGANDO, E.EN_MEMORIA, E.EN_MEMORIA, E.LIBERANDO,
+    ]
+    assert historial[1].tabla == (Particion(1, 0, 60, "A"), Particion(2, 60, 40))
+    assert historial[7].tabla == (Particion(1, 0, 100),)

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simuladores de Sistemas Operativos</title>
+<style>
+:root { --bg: #f3f5f8; --panel: #fff; --line: #cfd6df; --fg: #19222c; --muted: #5b6876; --accent: #b85f00; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12171d; --panel: #1a2129; --line: #34414e; --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; }
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 900px; margin: 0 auto; padding: 40px 24px; display: grid; gap: 24px; }
+h1 { margin: 0; font-size: 1.9rem; }
+p { margin: 0; color: var(--muted); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+a.tarjeta, div.tarjeta { display: grid; gap: 6px; padding: 18px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel); color: inherit; text-decoration: none; }
+a.tarjeta:hover { border-color: var(--accent); }
+.tarjeta b { font-size: 1.1rem; }
+.tarjeta span { color: var(--muted); font-size: .92rem; }
+div.tarjeta { opacity: .55; }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>Simuladores de Sistemas Operativos</h1>
+    <p>Ejemplos interactivos para acompañar la teoría: cambiá los datos y mirá cómo se comporta cada algoritmo.</p>
+  </div>
+  <div class="tarjetas">
+    <a class="tarjeta" href="planificacion/">
+      <b>Planificación de procesos</b>
+      <span>FCFS, Prioridad, Round Robin, SPN y SRTN, con TIP, TFP, TCP y ráfagas de E/S.</span>
+    </a>
+    <a class="tarjeta" href="memoria/">
+      <b>Administración de memoria</b>
+      <span>Particiones dinámicas: first-fit, best-fit, next-fit y worst-fit, con fragmentación externa.</span>
+    </a>
+    <div class="tarjeta">
+      <b>Memoria virtual</b>
+      <span>Próximamente.</span>
+    </div>
+    <div class="tarjeta">
+      <b>Planificación de disco</b>
+      <span>Próximamente.</span>
+    </div>
+  </div>
+</main>
+</body>
+</html>

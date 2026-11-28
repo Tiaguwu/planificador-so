@@ -38,6 +38,15 @@ class TipoTarea(Enum):
     LIBERACION = auto()
 
 
+@dataclass(frozen=True)
+class RegistroTick:
+    tick: int
+    tarea: TipoTarea | None
+    trabajo_tarea: str | None
+    estados: dict
+    tabla: tuple
+
+
 @dataclass
 class TareaSO:
     tipo: TipoTarea
@@ -68,10 +77,15 @@ class Motor:
         self._fin_pendientes = []
         self._terminados = 0
         self._fragmentacion = 0
+        self._historial = []
 
     @property
     def fragmentacion(self):
         return self._fragmentacion
+
+    @property
+    def historial(self):
+        return tuple(self._historial)
 
     def ejecutar(self):
         while True:
@@ -151,6 +165,8 @@ class Motor:
     # ---------- Intervalo [t, t+1) ----------
 
     def _ejecutar_intervalo(self):
+        self._anotar_tick()
+
         if self._cola and not self._entra(self._cola[0]):
             self._fragmentacion += sum(p.tamanio for p in self._tabla.particiones if p.libre)
 
@@ -162,3 +178,12 @@ class Motor:
                 self._restante[trabajo.nombre] -= 1
                 if self._restante[trabajo.nombre] == 0:
                     self._fin_pendientes.append(trabajo)
+
+    def _anotar_tick(self):
+        if self._tareas:
+            tarea, trabajo_tarea = self._tareas[0].tipo, self._tareas[0].trabajo.nombre
+        else:
+            tarea, trabajo_tarea = None, None
+        self._historial.append(
+            RegistroTick(self._t, tarea, trabajo_tarea, dict(self._estados), self._tabla.particiones)
+        )

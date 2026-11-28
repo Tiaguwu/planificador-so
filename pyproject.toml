@@ -1,5 +1,21 @@
-[tool.pytest.ini_options]
-pythonpath = ["src"]
-testpaths = ["tests"]
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "simuladores-so"
+version = "0.1.0"
+requires-python = ">=3.10"
+
 [project.optional-dependencies]
 web = ["flask"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

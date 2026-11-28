@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>memsim · Particiones dinámicas</title>
+<style>
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --sunk: #e8ecf1; --line: #cfd6df;
+  --fg: #19222c; --muted: #5b6876; --accent: #b85f00; --error: #b3372f;
+  --libre: #dfe5ec; --espera: #f2d398; --so: #4a5563;
+  --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12171d; --panel: #1a2129; --sunk: #232c36; --line: #34414e;
+    --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; --error: #ef7a70;
+    --libre: #2b3540; --espera: #6b5426; --so: #a7b1bc;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 24px; }
+header h1 { margin: 0; font-size: 1.4rem; }
+header p { margin: 2px 0 0; color: var(--muted); }
+header a { color: var(--muted); font-size: .85rem; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 20px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+h2 { margin: 0; font-size: 1.05rem; }
+.nota { color: var(--muted); font-size: .85rem; margin: 0; }
+
+/* Formulario */
+.formulario { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .formulario { grid-template-columns: 1fr; } }
+label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+textarea, input, select {
+  font: inherit; font-family: var(--mono); font-size: .9rem; color: var(--fg);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+}
+textarea { min-height: 150px; resize: vertical; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
+.campos .ancho { grid-column: 1 / -1; }
+#error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+         background: var(--bg); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.chico { padding: 2px 8px; font-size: .8rem; }
+.pestanas { display: flex; gap: 6px; }
+.pestana[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+table.editor { border-collapse: collapse; width: 100%; font-size: .88rem; }
+table.editor th { text-align: left; color: var(--muted); font-weight: 400; font-size: .78rem; padding: 4px 6px; }
+table.editor td { padding: 4px 6px; border-top: 1px solid var(--line); }
+table.editor input { width: 6em; padding: 4px 6px; }
+
+/* Reproducción */
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#tick { flex: 1 1 200px; }
+#tickTexto { font-family: var(--mono); min-width: 7ch; }
+
+/* Mapa de memoria */
+.mapa-caja { overflow-x: auto; }
+#mapa text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+#mapa text.nombre { fill: #fff; font-weight: 600; }
+#mapa .futuro { opacity: 0; }
+#mapa .borde { fill: none; stroke: var(--panel); stroke-width: 1; }
+#mapa .actual { fill: none; stroke: var(--accent); stroke-width: 2; }
+
+/* Barra de memoria del tick */
+.barra-memoria { display: flex; height: 46px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.barra-memoria div { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: .72rem; overflow: hidden; white-space: nowrap; border-right: 2px solid var(--panel); min-width: 0; }
+.barra-memoria div:last-child { border-right: 0; }
+.barra-memoria .ocupada { color: #fff; font-weight: 600; }
+.barra-memoria .libre { background: var(--libre); color: var(--muted); }
+.estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.dato { background: var(--sunk); border-radius: 8px; padding: 8px 10px; font-size: .88rem; }
+.dato b { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+/* Tablas */
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+table.datos { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.datos th, table.datos td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+table.datos th:first-child, table.datos td:first-child { text-align: left; }
+table.datos th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+table.datos td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+table.datos td.izq { text-align: left; }
+
+/* Gantt por trabajo */
+.gantt-caja { overflow-x: auto; }
+table.gantt { border-collapse: collapse; font-family: var(--mono); font-size: .72rem; }
+table.gantt th.fila { text-align: right; padding-right: 8px; white-space: nowrap; font-weight: 600; }
+table.gantt thead th { color: var(--muted); font-weight: 400; min-width: 22px; }
+table.gantt td { width: 22px; min-width: 22px; height: 22px; border: 1px solid var(--panel); text-align: center; }
+table.gantt td.futuro { visibility: hidden; }
+table.gantt .actual { outline: 2px solid var(--accent); outline-offset: -2px; }
+td.espera { background: var(--espera); }
+td.so { background: var(--so); color: var(--panel); font-weight: 600; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); }
+.leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+
+/* Eventos */
+#eventos { position: relative; font-family: var(--mono); font-size: .8rem; max-height: 360px; overflow-y: auto;
+           background: var(--sunk); border-radius: 8px; padding: 8px 10px; margin: 0; white-space: pre; }
+#eventos .linea.pasado { color: var(--muted); }
+#eventos .linea.ahora { color: var(--accent); font-weight: 600; }
+#eventos .linea.futuro { display: none; }
+
+/* Comparación */
+.barra { display: grid; grid-template-columns: 8em minmax(0, 1fr) 15em; gap: 10px; align-items: center; font-size: .85rem; }
+.barra .pista { height: 14px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
+.barra .pista i { display: block; height: 100%; background: var(--muted); }
+.barra.elegida { font-weight: 700; }
+.barra.elegida .pista i { background: var(--accent); }
+.barra span:last-child { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← Simuladores</a>
+  <h1>memsim</h1>
+  <p>Administración de memoria · particiones dinámicas · tiempos de selección, carga y liberación</p>
+</header>
+
+<main>
+  <section>
+    <h2>Datos de la tanda</h2>
+    <div class="formulario">
+      <div style="display:grid;gap:8px;align-content:start;min-width:0">
+        <div class="pestanas" role="tablist">
+          <button class="pestana" id="pestanaEditor" role="tab" aria-selected="true">Editor</button>
+          <button class="pestana" id="pestanaTexto" role="tab" aria-selected="false">Formato txt</button>
+        </div>
+        <div id="modoEditor">
+          <div style="overflow-x:auto">
+            <table class="editor">
+              <thead><tr><th>Nombre</th><th>Arribo</th><th>Duración</th><th>Memoria</th><th></th></tr></thead>
+              <tbody id="filasEditor"></tbody>
+            </table>
+          </div>
+          <button id="agregarTrabajo" class="chico" style="margin-top:8px">+ Agregar trabajo</button>
+        </div>
+        <div id="modoTexto" hidden>
+          <label>Una línea por trabajo: nombre, arribo, duración, memoria
+            <textarea id="texto" spellcheck="false">A,0,3,60
+B,1,2,50
+C,2,4,30</textarea>
+          </label>
+          <button id="pasarAlEditor" class="chico" style="margin-top:8px">Pasar al editor</button>
+        </div>
+      </div>
+      <div class="campos">
+        <label class="ancho">Estrategia
+          <select id="estrategia">
+            <option value="a">First-fit</option>
+            <option value="b">Best-fit</option>
+            <option value="c">Next-fit</option>
+            <option value="d">Worst-fit</option>
+          </select>
+        </label>
+        <label class="ancho">Memoria para usuarios <input id="memoria" type="number" min="1" value="100"></label>
+        <label>Selección <input id="seleccion" type="number" min="0" value="1"></label>
+        <label>Carga <input id="carga" type="number" min="0" value="2"></label>
+        <label>Liberación <input id="liberacion" type="number" min="0" value="1"></label>
+      </div>
+    </div>
+    <p id="error" role="alert"></p>
+    <p class="nota">La simulación se recalcula sola cada vez que cambiás un dato.</p>
+  </section>
+
+  <section>
+    <h2>Mapa de memoria en el tiempo</h2>
+    <div class="controles">
+      <button id="inicio" title="Ir al principio">⏮</button>
+      <button id="atras" title="Un tick atrás">◀</button>
+      <button id="play">▶ Reproducir</button>
+      <button id="adelante" title="Un tick adelante">▶</button>
+      <button id="fin" title="Ir al final">⏭</button>
+      <input id="tick" type="range" min="0" max="0" value="0" aria-label="Tick">
+      <span id="tickTexto"></span>
+      <label style="display:flex;align-items:center;gap:6px">Velocidad
+        <select id="velocidad">
+          <option value="900">lenta</option>
+          <option value="450" selected>normal</option>
+          <option value="150">rápida</option>
+        </select>
+      </label>
+    </div>
+    <div class="mapa-caja"><svg id="mapa" role="img" aria-label="Mapa de memoria: tiempo en horizontal, direcciones en vertical"></svg></div>
+    <p class="nota">Cada columna es un tick y la altura representa las direcciones de memoria (0 arriba). Cada trabajo es un rectángulo de su color, desde que se le asigna la partición hasta que se libera; lo gris es memoria libre.</p>
+    <h2>Memoria en el tick actual</h2>
+    <div class="barra-memoria" id="barra"></div>
+    <div class="estado" id="estado"></div>
+    <div id="tablaActual"></div>
+  </section>
+
+  <section>
+    <h2>Gantt por trabajo</h2>
+    <div class="gantt-caja"><table class="gantt" id="gantt"></table></div>
+    <div class="leyenda" id="leyenda"></div>
+  </section>
+
+  <div class="columnas">
+    <section>
+      <h2>Indicadores</h2>
+      <div id="metricas"></div>
+    </section>
+    <section>
+      <h2>Eventos</h2>
+      <pre id="eventos"></pre>
+    </section>
+  </div>
+
+  <section>
+    <h2>Comparación de las cuatro estrategias</h2>
+    <div id="comparacion" style="display:grid;gap:6px"></div>
+    <p class="nota">Mismos trabajos, memoria y tiempos. La barra es el índice de fragmentación externa; ★ marca el menor. La resaltada es la estrategia elegida.</p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const escapar = (texto) => String(texto).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const COLORES = ["#3d7ad6", "#c2410c", "#2f8f5b", "#8b46c9", "#b8860b", "#c23b7a", "#0f8a8a", "#6d6d2a"];
+const TAREAS = { SELECCION: "Selección", CARGA: "Carga", LIBERACION: "Liberación" };
+
+let resultado = null;
+let tickActual = 0;
+let temporizador = null;
+let modo = "editor";
+let trabajosEditor = [
+  { nombre: "A", arribo: 0, duracion: 3, memoria: 60 },
+  { nombre: "B", arribo: 1, duracion: 2, memoria: 50 },
+  { nombre: "C", arribo: 2, duracion: 4, memoria: 30 },
+];
+
+// ---------- Pedidos al servidor ----------
+
+function leerFormulario() {
+  return {
+    trabajos: modo === "editor" ? trabajosEditor : $("texto").value,
+    memoria: Number($("memoria").value),
+    estrategia: $("estrategia").value,
+    seleccion: Number($("seleccion").value),
+    carga: Number($("carga").value),
+    liberacion: Number($("liberacion").value),
+  };
+}
+
+async function pedir(ruta, datos) {
+  const respuesta = await fetch(ruta, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  return respuesta.json();
+}
+
+async function recalcular() {
+  const datos = leerFormulario();
+  const [sim, comp] = await Promise.all([pedir("api/simular", datos), pedir("api/comparar", datos)]);
+  if (sim.error) {
+    $("error").textContent = sim.error;
+    return;
+  }
+  $("error").textContent = "";
+  resultado = sim;
+  detener();
+  const ultimo = resultado.historial.length - 1;
+  $("tick").max = Math.max(ultimo, 0);
+  dibujarMapa();
+  dibujarGantt();
+  dibujarMetricas();
+  irA(ultimo);
+  if (!comp.error) dibujarComparacion(comp.comparacion, datos.estrategia);
+}
+
+let espera = null;
+function recalcularPronto() {
+  clearTimeout(espera);
+  espera = setTimeout(recalcular, 250);
+}
+
+// ---------- Editor de trabajos ----------
+
+function dibujarEditor() {
+  $("filasEditor").innerHTML = trabajosEditor.map((t, i) => `<tr>
+      <td><input value="${escapar(t.nombre)}" data-campo="${i},nombre" aria-label="Nombre"></td>
+      <td><input type="number" min="0" value="${t.arribo}" data-campo="${i},arribo" aria-label="Arribo de ${escapar(t.nombre)}"></td>
+      <td><input type="number" min="1" value="${t.duracion}" data-campo="${i},duracion" aria-label="Duración de ${escapar(t.nombre)}"></td>
+      <td><input type="number" min="1" value="${t.memoria}" data-campo="${i},memoria" aria-label="Memoria de ${escapar(t.nombre)}"></td>
+      <td><button class="chico" data-quitar="${i}" title="Quitar trabajo">✕</button></td>
+    </tr>`).join("");
+}
+
+$("filasEditor").addEventListener("input", (e) => {
+  const campo = e.target.dataset.campo;
+  if (!campo) return;
+  const [i, nombre] = campo.split(",");
+  trabajosEditor[i][nombre] = nombre === "nombre" ? e.target.value : Number(e.target.value);
+  recalcularPronto();
+});
+
+$("filasEditor").addEventListener("click", (e) => {
+  if (e.target.dataset.quitar === undefined) return;
+  trabajosEditor.splice(Number(e.target.dataset.quitar), 1);
+  dibujarEditor();
+  recalcularPronto();
+});
+
+$("agregarTrabajo").addEventListener("click", () => {
+  trabajosEditor.push({ nombre: `T${trabajosEditor.length + 1}`, arribo: 0, duracion: 1, memoria: 10 });
+  dibujarEditor();
+  recalcularPronto();
+});
+
+function cambiarModo(nuevo) {
+  modo = nuevo;
+  $("modoEditor").hidden = modo !== "editor";
+  $("modoTexto").hidden = modo !== "texto";
+  $("pestanaEditor").setAttribute("aria-selected", modo === "editor");
+  $("pestanaTexto").setAttribute("aria-selected", modo === "texto");
+  recalcularPronto();
+}
+
+$("pestanaEditor").addEventListener("click", () => cambiarModo("editor"));
+$("pestanaTexto").addEventListener("click", () => cambiarModo("texto"));
+$("pasarAlEditor").addEventListener("click", async () => {
+  const respuesta = await pedir("api/trabajos", { trabajos: $("texto").value });
+  if (respuesta.error) {
+    $("error").textContent = respuesta.error;
+    return;
+  }
+  trabajosEditor = respuesta.trabajos;
+  dibujarEditor();
+  cambiarModo("editor");
+});
+
+// ---------- Colores ----------
+
+function colorDe(nombre) {
+  const i = resultado.trabajos.findIndex((t) => t.nombre === nombre);
+  return COLORES[i % COLORES.length];
+}
+
+// ---------- Mapa de memoria ----------
+
+const ANCHO_TICK = 26, ALTO = 260, MARGEN_IZQ = 44, MARGEN_SUP = 18;
+
+function dibujarMapa() {
+  const { historial, memoria } = resultado;
+  const y = (direccion) => MARGEN_SUP + (direccion / memoria) * ALTO;
+  const ancho = MARGEN_IZQ + historial.length * ANCHO_TICK + 4;
+  let svg = "";
+
+  historial.forEach((r, t) => {
+    const x = MARGEN_IZQ + t * ANCHO_TICK;
+    let columna = `<g data-t="${t}">`;
+    r.tabla.forEach((p) => {
+      const color = p.trabajo === null ? "var(--libre)" : colorDe(p.trabajo);
+      const titulo = p.trabajo === null ? `libre: ${p.tamanio} desde ${p.inicio}` : `${p.trabajo}: ${p.tamanio} desde ${p.inicio}`;
+      columna += `<rect x="${x}" y="${y(p.inicio)}" width="${ANCHO_TICK}" height="${y(p.inicio + p.tamanio) - y(p.inicio)}" fill="${color}"><title>t=${t} · partición ${p.id} · ${escapar(titulo)}</title></rect>`;
+      columna += `<line class="borde" x1="${x}" x2="${x + ANCHO_TICK}" y1="${y(p.inicio)}" y2="${y(p.inicio)}" style="stroke:var(--panel)"></line>`;
+      const anterior = t > 0 ? historial[t - 1].tabla.find((q) => q.trabajo === p.trabajo && q.inicio === p.inicio) : null;
+      const alto = y(p.inicio + p.tamanio) - y(p.inicio);
+      if (p.trabajo !== null && !anterior && alto >= 12) {
+        columna += `<text class="nombre" x="${x + 3}" y="${y(p.inicio) + alto / 2 + 4}">${escapar(p.trabajo)}</text>`;
+      }
+    });
+    columna += `<text x="${x + ANCHO_TICK / 2}" y="12" text-anchor="middle">${t}</text></g>`;
+    svg += columna;
+  });
+
+  [0, memoria / 2, memoria].forEach((d) => {
+    svg += `<text x="${MARGEN_IZQ - 4}" y="${y(d) + 4}" text-anchor="end">${Math.round(d)}</text>`;
+  });
+  svg += `<rect class="actual" id="marcaActual" x="0" y="${MARGEN_SUP}" width="${ANCHO_TICK}" height="${ALTO}"></rect>`;
+
+  const mapa = $("mapa");
+  mapa.setAttribute("viewBox", `0 0 ${ancho} ${MARGEN_SUP + ALTO + 4}`);
+  mapa.setAttribute("width", ancho);
+  mapa.setAttribute("height", MARGEN_SUP + ALTO + 4);
+  mapa.innerHTML = svg;
+}
+
+// ---------- Gantt por trabajo ----------
+
+const LETRA = { SELECCIONANDO: "S", CARGANDO: "C", LIBERANDO: "L" };
+
+function dibujarGantt() {
+  const { trabajos, historial } = resultado;
+  let html = "<thead><tr><th></th>";
+  historial.forEach((r) => { html += `<th data-t="${r.tick}">${r.tick}</th>`; });
+  html += "</tr></thead><tbody>";
+
+  html += '<tr><th class="fila">SO</th>';
+  historial.forEach((r) => {
+    if (r.tarea) {
+      html += `<td class="so" data-t="${r.tick}" title="t=${r.tick}: ${TAREAS[r.tarea]} de ${escapar(r.trabajo_tarea)}">${r.tarea[0]}</td>`;
+    } else {
+      html += `<td data-t="${r.tick}" title="t=${r.tick}: el SO no tiene tareas"></td>`;
+    }
+  });
+  html += "</tr>";
+
+  trabajos.forEach((t, i) => {
+    html += `<tr><th class="fila">${escapar(t.nombre)}</th>`;
+    historial.forEach((r) => {
+      const estado = r.estados[i];
+      const titulo = `t=${r.tick}: ${escapar(t.nombre)} ${estado.toLowerCase().replace("_", " ")}`;
+      if (estado === "EN_MEMORIA") {
+        html += `<td data-t="${r.tick}" style="background:${COLORES[i % COLORES.length]}" title="${titulo}"></td>`;
+      } else if (estado === "EN_ESPERA") {
+        html += `<td class="espera" data-t="${r.tick}" title="${titulo}"></td>`;
+      } else if (LETRA[estado]) {
+        html += `<td class="so" data-t="${r.tick}" title="${titulo}">${LETRA[estado]}</td>`;
+      } else {
+        html += `<td data-t="${r.tick}" title="${titulo}"></td>`;
+      }
+    });
+    html += "</tr>";
+  });
+  $("gantt").innerHTML = html + "</tbody>";
+
+  $("leyenda").innerHTML =
+    trabajos.map((t, i) => `<span><i style="background:${COLORES[i % COLORES.length]}"></i>${escapar(t.nombre)} en memoria</span>`).join("") +
+    '<span><i style="background:var(--espera)"></i>en espera</span>' +
+    '<span><i style="background:var(--so)"></i>SO: S = selección, C = carga, L = liberación</span>';
+}
+
+// ---------- Reproducción ----------
+
+function irA(t) {
+  if (!resultado) return;
+  const ultimo = resultado.historial.length - 1;
+  tickActual = Math.min(Math.max(t, 0), Math.max(ultimo, 0));
+  $("tick").value = tickActual;
+  $("tickTexto").textContent = `t = ${tickActual}`;
+
+  document.querySelectorAll("#mapa g[data-t]").forEach((g) => {
+    g.classList.toggle("futuro", Number(g.dataset.t) > tickActual);
+  });
+  const marca = $("marcaActual");
+  if (marca) marca.setAttribute("x", MARGEN_IZQ + tickActual * ANCHO_TICK);
+
+  document.querySelectorAll("#gantt [data-t]").forEach((celda) => {
+    const t = Number(celda.dataset.t);
+    celda.classList.toggle("futuro", t > tickActual && celda.tagName === "TD");
+    celda.classList.toggle("actual", t === tickActual);
+  });
+
+  dibujarTickActual();
+  dibujarEventos();
+}
+
+function dibujarTickActual() {
+  const { historial, trabajos, memoria } = resultado;
+  const r = historial[tickActual];
+  if (!r) return;
+
+  $("barra").innerHTML = r.tabla.map((p) => {
+    const ancho = (100 * p.tamanio) / memoria;
+    if (p.trabajo === null) {
+      return `<div class="libre" style="width:${ancho}%" title="partición ${p.id}: libre, ${p.tamanio}">libre<br>${p.tamanio}</div>`;
+    }
+    return `<div class="ocupada" style="width:${ancho}%;background:${colorDe(p.trabajo)}" title="partición ${p.id}: ${escapar(p.trabajo)}, ${p.tamanio}">${escapar(p.trabajo)}<br>${p.tamanio}</div>`;
+  }).join("");
+
+  const conEstado = (estado) => trabajos
+    .map((t, i) => ({ t, estado: r.estados[i] }))
+    .filter((x) => x.estado === estado)
+    .sort((a, b) => a.t.arribo - b.t.arribo)
+    .map((x) => escapar(x.t.nombre)).join(", ") || "—";
+  const so = r.tarea ? `${TAREAS[r.tarea]} de ${escapar(r.trabajo_tarea)}` : "sin tareas";
+  const libre = r.tabla.filter((p) => p.trabajo === null).reduce((suma, p) => suma + p.tamanio, 0);
+
+  $("estado").innerHTML = `
+    <div class="dato"><b>SO en [${tickActual}, ${tickActual + 1})</b>${so}</div>
+    <div class="dato"><b>Cola de espera</b>${conEstado("EN_ESPERA")}</div>
+    <div class="dato"><b>En memoria</b>${conEstado("EN_MEMORIA")}</div>
+    <div class="dato"><b>Memoria libre</b>${libre} de ${memoria}</div>
+    <div class="dato"><b>Terminados</b>${conEstado("TERMINADO")}</div>`;
+
+  $("tablaActual").innerHTML = `
+    <table class="datos">
+      <thead><tr><th>Partición</th><th>Inicio</th><th>Tamaño</th><th>Estado</th></tr></thead>
+      <tbody>${r.tabla.map((p) => `<tr><td>${p.id}</td><td>${p.inicio}</td><td>${p.tamanio}</td>
+        <td class="izq">${p.trabajo === null ? "libre" : `ocupada (${escapar(p.trabajo)})`}</td></tr>`).join("")}</tbody>
+    </table>`;
+}
+
+function textoTabla(tabla) {
+  const filas = tabla.map((p) =>
+    `        ${String(p.id).padStart(3)}  ${String(p.inicio).padStart(7)}  ${String(p.tamanio).padStart(7)}  ${p.trabajo === null ? "libre" : `ocupada (${p.trabajo})`}`);
+  return ["         id   inicio   tamaño  estado", ...filas].join("\n");
+}
+
+function dibujarEventos() {
+  const caja = $("eventos");
+  caja.innerHTML = resultado.eventos.map((e) => {
+    const clase = e.tick < tickActual ? "pasado" : e.tick === tickActual ? "ahora" : "futuro";
+    const tabla = e.tabla ? "\n" + textoTabla(e.tabla) : "";
+    return `<div class="linea ${clase}">${escapar(e.texto + tabla)}</div>`;
+  }).join("");
+  const ahora = caja.querySelector(".ahora");
+  if (ahora) caja.scrollTop = ahora.offsetTop - caja.clientHeight / 2;
+}
+
+function reproducir() {
+  if (temporizador) { detener(); return; }
+  if (tickActual >= resultado.historial.length - 1) irA(0);
+  $("play").textContent = "⏸ Pausa";
+  temporizador = setInterval(() => {
+    if (tickActual >= resultado.historial.length - 1) { detener(); return; }
+    irA(tickActual + 1);
+  }, Number($("velocidad").value));
+}
+
+function detener() {
+  clearInterval(temporizador);
+  temporizador = null;
+  $("play").textContent = "▶ Reproducir";
+}
+
+// ---------- Indicadores y comparación ----------
+
+function dibujarMetricas() {
+  const m = resultado.metricas;
+  $("metricas").innerHTML = `
+    <table class="datos">
+      <thead><tr><th>Trabajo</th><th>Retorno</th></tr></thead>
+      <tbody>${m.trabajos.map((t) => `<tr><td>${escapar(t.nombre)}</td><td>${t.retorno}</td></tr>`).join("")}</tbody>
+    </table>
+    <table class="datos" style="margin-top:12px">
+      <tbody>
+        <tr><td>TRt (retorno de la tanda)</td><td>${m.retorno_tanda}</td></tr>
+        <tr><td>TMRt (retorno medio)</td><td>${m.retorno_medio.toFixed(2)}</td></tr>
+        <tr><td>Índice de fragmentación externa</td><td>${m.fragmentacion}</td></tr>
+      </tbody>
+    </table>
+    <p class="nota" style="margin-top:8px">Fragmentación: suma, tick a tick, de la memoria libre mientras el primero de la cola no entra en ningún hueco.</p>`;
+}
+
+function dibujarComparacion(comparacion, elegida) {
+  const maximo = Math.max(...comparacion.map((c) => c.fragmentacion));
+  const mejor = Math.min(...comparacion.map((c) => c.fragmentacion));
+  $("comparacion").innerHTML = comparacion.map((c) => `
+    <div class="barra ${c.estrategia === elegida ? "elegida" : ""}">
+      <span>${c.nombre}</span>
+      <span class="pista"><i style="width:${maximo ? (100 * c.fragmentacion / maximo) : 0}%"></i></span>
+      <span>frag. ${c.fragmentacion} · TMRt ${c.retorno_medio.toFixed(2)}${c.fragmentacion === mejor ? " ★" : ""}</span>
+    </div>`).join("");
+}
+
+// ---------- Conexiones ----------
+
+dibujarEditor();
+["texto", "memoria", "estrategia", "seleccion", "carga", "liberacion"].forEach((id) =>
+  $(id).addEventListener("input", recalcularPronto));
+$("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value)); });
+$("inicio").addEventListener("click", () => { detener(); irA(0); });
+$("fin").addEventListener("click", () => { detener(); irA(Infinity); });
+$("atras").addEventListener("click", () => { detener(); irA(tickActual - 1); });
+$("adelante").addEventListener("click", () => { detener(); irA(tickActual + 1); });
+$("play").addEventListener("click", reproducir);
+$("velocidad").addEventListener("change", () => { if (temporizador) { detener(); reproducir(); } });
+
+recalcular();
+</script>
+</body>
+</html>
