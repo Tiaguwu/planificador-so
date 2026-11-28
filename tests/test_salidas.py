@@ -1,5 +1,7 @@
 from schedsim.eventos import Causa, Evento, TipoEvento
 from schedsim.salidas import describir_evento, formatear_eventos
+from schedsim.metricas import Metricas, MetricasProceso
+from schedsim.salidas import formatear_resultados
 
 
 def test_describe_un_evento_comun():
@@ -34,3 +36,40 @@ def test_formatear_eventos_alinea_los_nombres(crear_proceso):
         "t=  0 | Largo | arriba al sistema\n"
         "t=  0 | B     | arriba al sistema\n"
     )
+
+
+def fila(texto, etiqueta):
+    """Devuelve las palabras de la línea que empieza con esa etiqueta."""
+    return next(
+        linea.split() for linea in texto.splitlines() if linea.split()[:1] == [etiqueta]
+    )
+
+
+METRICAS = Metricas(
+    procesos=(
+        MetricasProceso("P1", 6, 3.0, 2),
+        MetricasProceso("B", 11, 11 / 3, 5),
+    ),
+    retorno_tanda=11,
+    retorno_medio=8.5,
+    cpu_desocupada=0,
+    cpu_so=6,
+    cpu_procesos=5,
+)
+
+
+def test_resultados_una_fila_por_proceso():
+    texto = formatear_resultados(METRICAS)
+
+    assert fila(texto, "P1") == ["P1", "6", "3.00", "2"]
+    assert fila(texto, "B") == ["B", "11", "3.67", "5"]
+
+
+def test_resultados_tanda_y_cpu():
+    texto = formatear_resultados(METRICAS)
+
+    assert fila(texto, "TRt") == ["TRt", "=", "11"]
+    assert fila(texto, "TMRt") == ["TMRt", "=", "8.50"]
+    assert fila(texto, "Desocupada") == ["Desocupada", "0", "ticks", "0.00", "%"]
+    assert fila(texto, "SO") == ["SO", "6", "ticks", "54.55", "%"]
+    assert fila(texto, "Procesos") == ["Procesos", "5", "ticks", "45.45", "%"]
