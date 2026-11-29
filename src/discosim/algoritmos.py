@@ -87,3 +87,27 @@ def _barrer(peticiones, posicion, sentido, modo, maximo=None, sublista=None):
             pasos.append(Paso(TipoPaso.RETORNO, posicion, destino, sublista=sublista))
             posicion = destino
     return tuple(pasos), posicion, sentido
+
+
+def nstep_scan(peticiones, posicion, sentido, maximo, n):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError("n debe ser un entero mayor o igual que 1")
+    sublistas = [tuple(peticiones[i:i + n]) for i in range(0, len(peticiones), n)]
+    return _scan_por_sublistas(sublistas, posicion, sentido, maximo)
+
+
+def fscan(peticiones, posicion, sentido, maximo, k):
+    if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= len(peticiones):
+        raise ValueError(f"k debe ser un entero entre 1 y {len(peticiones)}")
+    sublistas = [tuple(peticiones[:k])]
+    if k < len(peticiones):
+        sublistas.append(tuple(peticiones[k:]))
+    return _scan_por_sublistas(sublistas, posicion, sentido, maximo)
+
+
+def _scan_por_sublistas(sublistas, posicion, sentido, maximo):
+    pasos = []
+    for numero, sublista in enumerate(sublistas, start=1):
+        nuevos, posicion, sentido = _barrer(sublista, posicion, sentido, "scan", maximo, numero)
+        pasos.extend(nuevos)
+    return Recorrido(tuple(pasos), tuple(sublistas))
