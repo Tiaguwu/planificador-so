@@ -34,3 +34,56 @@ def _clave_sstf(peticion, posicion, sentido):
     distancia = abs(peticion.pista - posicion)
     en_el_sentido = (peticion.pista > posicion) == (sentido == Sentido.CRECIENTE)
     return (distancia, not en_el_sentido, peticion.numero)
+
+
+def scan(peticiones, posicion, sentido, maximo):
+    pasos, _, _ = _barrer(peticiones, posicion, sentido, "scan", maximo)
+    return Recorrido(pasos)
+
+
+def look(peticiones, posicion, sentido):
+    pasos, _, _ = _barrer(peticiones, posicion, sentido, "look")
+    return Recorrido(pasos)
+
+
+def cscan(peticiones, posicion, sentido, maximo):
+    pasos, _, _ = _barrer(peticiones, posicion, sentido, "cscan", maximo)
+    return Recorrido(pasos)
+
+
+def clook(peticiones, posicion, sentido):
+    pasos, _, _ = _barrer(peticiones, posicion, sentido, "clook")
+    return Recorrido(pasos)
+
+
+def _barrer(peticiones, posicion, sentido, modo, maximo=None, sublista=None):
+    """Atiende las peticiones barriendo en el sentido dado.
+    Devuelve los pasos, la posición final y el sentido final."""
+    pendientes = list(peticiones)
+    pasos = []
+    while pendientes:
+        sube = sentido == Sentido.CRECIENTE
+        adelante = [p for p in pendientes if (p.pista >= posicion if sube else p.pista <= posicion)]
+        adelante.sort(key=lambda p: (abs(p.pista - posicion), p.numero))
+        for p in adelante:
+            pasos.append(Paso(TipoPaso.ATENCION, posicion, p.pista, p, sublista))
+            posicion = p.pista
+            pendientes.remove(p)
+        if not pendientes:
+            break
+
+        extremo = maximo if sube else 0
+        opuesto = 0 if sube else maximo
+        if modo in ("scan", "cscan") and posicion != extremo:
+            pasos.append(Paso(TipoPaso.EXTREMO, posicion, extremo, sublista=sublista))
+            posicion = extremo
+        if modo in ("scan", "look"):
+            sentido = Sentido.DECRECIENTE if sube else Sentido.CRECIENTE
+        elif modo == "cscan":
+            pasos.append(Paso(TipoPaso.RETORNO, posicion, opuesto, sublista=sublista))
+            posicion = opuesto
+        else:  # clook: salta a la petición más lejana del otro lado
+            destino = min(p.pista for p in pendientes) if sube else max(p.pista for p in pendientes)
+            pasos.append(Paso(TipoPaso.RETORNO, posicion, destino, sublista=sublista))
+            posicion = destino
+    return tuple(pasos), posicion, sentido
