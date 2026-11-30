@@ -41,6 +41,7 @@ textarea, input, select {
 textarea { min-height: 150px; resize: vertical; }
 .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
 .campos .ancho { grid-column: 1 / -1; }
+#conclusion { background: var(--sunk); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 12px; font-size: .9rem; margin: 0; }
 #error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
 button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
          background: var(--bg); color: var(--fg); cursor: pointer; }
@@ -162,8 +163,12 @@ C,2,4,30</textarea>
         <label>Selección <input id="seleccion" type="number" min="0" value="1"></label>
         <label>Carga <input id="carga" type="number" min="0" value="2"></label>
         <label>Liberación <input id="liberacion" type="number" min="0" value="1"></label>
+        <label class="ancho">Ejemplos (una tanda en la que gana cada estrategia)
+          <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
+        </label>
       </div>
     </div>
+    <p id="conclusion" hidden></p>
     <p id="error" role="alert"></p>
     <p class="nota">La simulación se recalcula sola cada vez que cambiás un dato.</p>
   </section>
@@ -214,7 +219,7 @@ C,2,4,30</textarea>
   <section>
     <h2>Comparación de las cuatro estrategias</h2>
     <div id="comparacion" style="display:grid;gap:6px"></div>
-    <p class="nota">Mismos trabajos, memoria y tiempos. La barra es el índice de fragmentación externa; ★ marca el menor. La resaltada es la estrategia elegida.</p>
+    <p class="nota">Mismos trabajos, memoria y tiempos. La barra es el índice de fragmentación externa; ★ marca el menor y ◆ el menor TMRt. La resaltada es la estrategia elegida.</p>
   </section>
 </main>
 
@@ -544,19 +549,59 @@ function dibujarMetricas() {
 function dibujarComparacion(comparacion, elegida) {
   const maximo = Math.max(...comparacion.map((c) => c.fragmentacion));
   const mejor = Math.min(...comparacion.map((c) => c.fragmentacion));
+  const mejorRetorno = Math.min(...comparacion.map((c) => c.retorno_medio));
   $("comparacion").innerHTML = comparacion.map((c) => `
     <div class="barra ${c.estrategia === elegida ? "elegida" : ""}">
       <span>${c.nombre}</span>
       <span class="pista"><i style="width:${maximo ? (100 * c.fragmentacion / maximo) : 0}%"></i></span>
-      <span>frag. ${c.fragmentacion} · TMRt ${c.retorno_medio.toFixed(2)}${c.fragmentacion === mejor ? " ★" : ""}</span>
+      <span>frag. ${c.fragmentacion} · TMRt ${c.retorno_medio.toFixed(2)}${Math.abs(c.retorno_medio - mejorRetorno) < 1e-9 ? " ◆" : ""}${c.fragmentacion === mejor ? " ★" : ""}</span>
     </div>`).join("");
 }
+
+// ---------- Ejemplos (una tanda por estrategia) ----------
+
+let ejemplos = [];
+
+async function traerEjemplos() {
+  try {
+    ejemplos = await (await fetch("api/ejemplos")).json();
+  } catch (error) {
+    return;
+  }
+  $("ejemplo").innerHTML = '<option value="">Cargar ejemplo…</option>' +
+    ejemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}: ${escapar(e.caracteristica)}</option>`).join("");
+}
+
+function cargarEjemplo(indice) {
+  const ejemplo = ejemplos[indice];
+  if (!ejemplo) return;
+  const d = ejemplo.datos;
+  trabajosEditor = d.trabajos.map((t) => ({ ...t }));
+  ["memoria", "estrategia", "seleccion", "carga", "liberacion"].forEach((c) => { $(c).value = d[c]; });
+  dibujarEditor();
+  cambiarModo("editor");
+  $("conclusion").hidden = false;
+  $("conclusion").innerHTML = `<b>${escapar(ejemplo.nombre)}</b> (${escapar(ejemplo.caracteristica)}). ` +
+    `Gana la de menor TMRt; a igual TMRt, la de menor fragmentación.<br>${escapar(ejemplo.conclusion)}`;
+}
+
+function ocultarConclusion() {
+  $("conclusion").hidden = true;
+}
+
+$("ejemplo").addEventListener("change", (e) => {
+  cargarEjemplo(e.target.value);
+  e.target.value = "";
+});
 
 // ---------- Conexiones ----------
 
 dibujarEditor();
 ["texto", "memoria", "estrategia", "seleccion", "carga", "liberacion"].forEach((id) =>
-  $(id).addEventListener("input", recalcularPronto));
+  $(id).addEventListener("input", () => { ocultarConclusion(); recalcularPronto(); }));
+$("filasEditor").addEventListener("input", ocultarConclusion);
+$("filasEditor").addEventListener("click", (e) => { if (e.target.dataset.quitar !== undefined) ocultarConclusion(); });
+$("agregarTrabajo").addEventListener("click", ocultarConclusion);
 $("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value)); });
 $("inicio").addEventListener("click", () => { detener(); irA(0); });
 $("fin").addEventListener("click", () => { detener(); irA(Infinity); });
@@ -565,6 +610,7 @@ $("adelante").addEventListener("click", () => { detener(); irA(tickActual + 1); 
 $("play").addEventListener("click", reproducir);
 $("velocidad").addEventListener("change", () => { if (temporizador) { detener(); reproducir(); } });
 
+traerEjemplos();
 recalcular();
 </script>
 </body>

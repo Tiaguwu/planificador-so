@@ -1,22 +1,19 @@
-# schedsim
+# Simuladores de Sistemas Operativos
 
-Simulador de planificación de procesos para un sistema multiprogramado y monoprocesador, hecho para la materia Sistemas Operativos.
+Simuladores para la materia Sistemas Operativos, pensados para usar en clase. La lógica está en Python, con tests, y cada simulador tiene una página web que se abre desde un servidor común.
 
-Simula una tanda de procesos tick a tick con ráfagas de CPU y de E/S, y tiene en cuenta los tiempos que usa el sistema operativo para aceptar procesos (TIP), terminarlos (TFP) y conmutar entre ellos (TCP). Al terminar, informa los eventos ocurridos y los indicadores de cada proceso, de la tanda y del uso de la CPU.
-
-Políticas disponibles:
-
-- FCFS (First Come First Served)
-- Prioridad externa (apropiativa)
-- Round Robin
-- SPN (Shortest Process Next)
-- SRTN (Shortest Remaining Time Next, apropiativa)
+| Simulador | Tema | Dirección |
+|---|---|---|
+| **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) | `/planificacion/` |
+| **memsim** | Memoria con particiones dinámicas (first, best, next y worst-fit) | `/memoria/` |
+| **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN) | `/disco/` |
+| Memoria virtual | Algoritmos de reemplazo de páginas | Próximamente |
 
 ## Requisitos
 
 - Python 3.10 o superior
+- Flask, para las páginas web
 - pytest, para correr los tests
-- Flask, solo para la interfaz web (opcional)
 
 ## Instalación
 
@@ -26,15 +23,41 @@ Desde la carpeta del proyecto:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-pip install pytest
-pip install flask        # solo si vas a usar la interfaz web
+pip install flask pytest
 ```
 
-`pip install -e .` instala el paquete en modo editable: los cambios en `src/` se ven sin reinstalar.
+- `pip install -e .` instala los paquetes en modo editable: los cambios en `src/` se ven sin reinstalar.
+- Todo queda dentro de `.venv`, sin tocar el Python del sistema. No hace falta `sudo`.
+- En cada terminal nueva hay que volver a activar el entorno con `source .venv/bin/activate`.
 
-## Uso por terminal
+## Uso
 
-Este es el programa que pide la consigna.
+```bash
+python -m simuladores
+```
+
+Abrí http://127.0.0.1:5000 en el navegador: la portada tiene un enlace a cada simulador. Con `Ctrl+C` se detiene el servidor.
+
+Las páginas recalculan todo apenas cambiás un dato. Además:
+
+- muestran un gráfico del resultado;
+- permiten reproducir la simulación paso a paso;
+- comparan todas las políticas con los mismos datos;
+- traen **ejemplos** para mostrar en clase cuándo conviene cada política (en memoria y en disco).
+
+schedsim y memsim también tienen el **programa de terminal** que pide la consigna.
+
+---
+
+## schedsim: planificación de procesos
+
+Simula una tanda de procesos tick a tick, con ráfagas de CPU y de E/S. Tiene en cuenta los tiempos que usa el sistema operativo para:
+
+- aceptar procesos (TIP);
+- terminarlos (TFP);
+- conmutar entre ellos (TCP).
+
+### Programa de terminal
 
 ```bash
 python -m schedsim tanda1.txt
@@ -46,11 +69,11 @@ Si no se indica el archivo, el programa lo pide. Después de leerlo, pide por te
 2. TIP, TFP y TCP (enteros ≥ 0);
 3. el quantum (entero ≥ 1), solo si se eligió Round Robin.
 
-Si un dato es inválido, se vuelve a pedir. Si el archivo tiene errores, se muestra la línea con el problema y el programa termina con código 1.
+Si un dato es inválido, lo vuelve a pedir. Si el archivo tiene errores, muestra la línea con el problema y termina con código 1.
 
-### Formato del archivo de entrada
+### Formato del archivo
 
-Un proceso por línea, con los campos separados por comas:
+Un proceso por línea:
 
 ```
 nombre, arribo, ráfagas de CPU, duración de CPU, duración de E/S, prioridad
@@ -64,83 +87,223 @@ B,1,1,4,0,50
 C,2,1,1,0,10
 ```
 
-- `A,0,2,3,2,1` es un proceso que llega en t = 0, con 2 ráfagas de CPU de 3 y una E/S de 2 entre ellas (CPU 3, E/S 2, CPU 3), y prioridad 1.
-- Todas las ráfagas de CPU de un proceso duran lo mismo, y todas sus E/S también.
-- Siempre hay una E/S menos que ráfagas de CPU: con una sola ráfaga de CPU, la duración de E/S no se usa (puede ser 0).
-- La prioridad va de 1 a 100; el número mayor es el de mayor prioridad.
+- `A,0,2,3,2,1` llega en t = 0 y tiene 2 ráfagas de CPU de 3 con una E/S de 2 entre ellas (CPU 3, E/S 2, CPU 3). Su prioridad es 1.
+- Siempre hay una E/S menos que ráfagas de CPU. Con una sola ráfaga, la duración de E/S no se usa y puede ser 0.
+- La prioridad va de 1 a 100; el número mayor es la mayor prioridad.
 - Se ignoran las líneas vacías y los espacios alrededor de las comas. Los nombres no pueden repetirse.
+
+En la página, el editor permite además ráfagas de distinta duración.
 
 ### Salidas
 
-Junto al archivo de entrada se generan dos archivos:
+Junto al archivo de entrada se generan:
 
-- `tanda1_eventos.txt`: todos los eventos con el tick en que ocurren (arribo, incorporación al sistema, despacho, fin de ráfaga, quantum agotado, desalojo, fin de E/S, atención de la interrupción, terminación).
-- `tanda1_resultados.txt`: los indicadores, que también se muestran por pantalla.
+- `tanda1_eventos.txt`, con los eventos y el tick en que ocurren:
+  - arribo e incorporación al sistema;
+  - despacho, fin de ráfaga, quantum agotado y desalojo;
+  - fin de E/S y atención de la interrupción;
+  - terminación.
+- `tanda1_resultados.txt`, con los indicadores, que también se muestran por pantalla:
+  - **por proceso:** tiempo de retorno (TRp), retorno normalizado (TRn) y tiempo en listo;
+  - **de la tanda:** TRt y TMRt;
+  - **de la CPU:** tiempo desocupada, usada por el SO y usada por los procesos, en ticks y en porcentaje de TRt.
 
-Indicadores:
+La página muestra además el diagrama de Gantt y el estado de la CPU y de cada proceso en cada tick.
 
-- **Por proceso:** tiempo de retorno (TRp), tiempo de retorno normalizado (TRn) y tiempo en estado listo.
-- **De la tanda:** tiempo de retorno (TRt) y tiempo medio de retorno (TMRt).
-- **De la CPU:** tiempo desocupada, usada por el SO y usada por los procesos, en ticks y en porcentaje de TRt.
+### Criterios de la simulación
 
-## Interfaz web (extra)
+**Fijados por la consigna:**
+
+- **Orden de los eventos de un mismo tick:**
+  1. Corriendo → Terminado
+  2. Corriendo → Bloqueado
+  3. Corriendo → Listo
+  4. Bloqueado → Listo
+  5. Nuevo → Listo
+  6. por último, el despacho
+- **TCP:** todo despacho paga un TCP, incluido el primero. En Round Robin, si un único proceso agota su quantum, pasa a listo y vuelve a despacharse con un TCP.
+- **Bloqueado → Listo** es instantáneo.
+- **Round Robin:** que otro proceso vuelva de E/S no corta el quantum del que corre.
+- **Prioridad externa y SRTN** son apropiativas, y el desalojado conserva lo que le falta de la ráfaga.
+- **Tiempo en listo:** un proceso no cuenta tiempo en listo hasta cumplir su TIP.
+- **Retornos:**
+  - TRp va del arribo al final de su TFP.
+  - TRn = TRp / tiempo de CPU.
+  - TRt va del primer arribo al final del último TFP.
+
+**Decisiones del proyecto:**
+
+- **TIP:** cuando llega un proceso, el SO interrumpe al que corre para hacer el TIP. Si después nadie lo desaloja, el interrumpido sigue sin pagar TCP. *Pendiente de confirmar con la cátedra.*
+- **Arribos simultáneos:** cada proceso paga su TIP, en el orden del archivo.
+- **Tareas del SO** (TIP, TFP y TCP): se hacen de a una, en el orden en que se encolaron.
+- **Apropiación:** la que provoca un proceso al entrar a listos se evalúa en el mismo tick.
+- **TCP del propio despacho:** el proceso cuenta tiempo en listo mientras dura.
+- **E/S:** dispositivos independientes, así que cada proceso bloqueado empieza su E/S enseguida.
+- **SPN y SRTN:** SPN elige por la próxima ráfaga de CPU; SRTN, por lo que le falta a la ráfaga actual.
+- **Desempates:**
+  - en Prioridad, gana el que llegó antes a listos;
+  - en SPN y SRTN, gana el de mayor prioridad y, si empatan, el que llegó antes;
+  - en FCFS y Round Robin, manda el orden de la cola.
+
+---
+
+## memsim: particiones dinámicas
+
+Simula la asignación contigua de memoria para un sistema multiprogramado y monoprocesador, tick a tick. El ciclo de cada trabajo es:
+
+1. arriba;
+2. espera en la cola si no hay lugar;
+3. el SO **selecciona** una partición;
+4. el SO la **carga**;
+5. el trabajo permanece en memoria su duración;
+6. el SO **libera** la partición.
+
+### Programa de terminal
 
 ```bash
-python -m schedsim.servidor
+python -m memsim tanda.txt
 ```
 
-Después abrí http://127.0.0.1:5000 en el navegador. Con `Ctrl+C` se detiene el servidor.
+Después de leer el archivo, pide en este orden:
 
-La página usa el mismo motor que el programa de terminal y permite:
+1. el tamaño de la memoria para usuarios, que tiene que alcanzar para el trabajo más grande;
+2. la estrategia (a first-fit, b best-fit, c next-fit, d worst-fit);
+3. los tiempos de selección, carga y liberación (enteros ≥ 0).
 
-- cargar los procesos con un editor (con ráfagas de distinta duración) o en el formato del archivo;
-- cambiar la política y los tiempos del SO, y ver el resultado recalculado al instante;
-- ver el diagrama de Gantt y reproducir la simulación tick a tick, con el estado de la CPU y de cada proceso en cada tick;
-- comparar las cinco políticas con los mismos datos.
+### Formato del archivo
 
-## Criterios de la simulación
+Un trabajo por línea: `nombre, arribo, duración, memoria`. La duración es el tiempo que el trabajo permanece en memoria.
 
-La consigna fija algunas reglas; las demás son decisiones del proyecto, registradas en el documento de diseño.
+```
+A,0,3,60
+B,1,2,50
+C,2,4,30
+```
 
-**Fijadas por la consigna:**
+### Salidas
 
-- Orden de los eventos de un mismo tick: Corriendo → Terminado, Corriendo → Bloqueado, Corriendo → Listo, Bloqueado → Listo, Nuevo → Listo y, por último, el despacho.
-- Todo despacho paga un TCP, incluido el primero. En Round Robin, si un único proceso agota su quantum, pasa a listo y vuelve a despacharse con un TCP.
-- Bloqueado → Listo es instantáneo y no consume tiempo.
-- En Round Robin, que otro proceso vuelva de E/S no corta el quantum del que corre.
-- Prioridad externa y SRTN son apropiativas: el desalojado conserva lo que le falta de la ráfaga.
-- Un proceso no cuenta tiempo en listo hasta cumplir su TIP.
-- TRp va desde el arribo hasta el final de su TFP. TRn = TRp / tiempo de CPU. TRt va desde el primer arribo hasta el final del último TFP.
+- `tanda_eventos.txt` tiene cada evento con su tiempo (selección, carga, fin y liberación). Debajo de cada cambio va la tabla de particiones: id, dirección de comienzo, tamaño y estado.
+- `tanda_resultados.txt`, también por pantalla, tiene:
+  - el tiempo de retorno de cada trabajo;
+  - de la tanda, el tiempo de retorno, el tiempo medio de retorno y el índice de fragmentación externa.
 
-**Decisiones del proyecto (donde la consigna no dice nada):**
+La página muestra además:
+- el mapa de la memoria en el tiempo;
+- la tabla de particiones y la cola de espera en cada tick;
+- el diagrama de Gantt;
+- la comparación de las cuatro estrategias, donde ★ marca la menor fragmentación y ◆ el menor TMRt.
 
-- **TIP:** cuando llega un proceso, el SO interrumpe al que está corriendo para hacer el TIP; si después nadie lo desaloja, el interrumpido sigue sin pagar TCP. *Pendiente de confirmar con la cátedra.*
-- Si llegan varios procesos en el mismo tick, cada uno paga su TIP, en el orden del archivo.
-- Las tareas del SO (TIP, TFP y TCP) se hacen de a una, en el orden en que se encolaron.
-- La apropiación provocada por un proceso que entra a listos se evalúa en el mismo tick.
-- Un proceso cuenta tiempo en listo durante el TCP de su propio despacho.
-- E/S con dispositivos independientes: cada proceso bloqueado empieza su E/S de inmediato.
-- SPN elige por la duración de la próxima ráfaga de CPU; SRTN, por lo que le falta a la ráfaga actual.
-- Desempates: en Prioridad gana el que llegó antes a la cola de listos; en SPN y SRTN, el de mayor prioridad y después el que llegó antes; en FCFS y Round Robin manda el orden de la cola.
-- Los porcentajes de CPU se calculan sobre TRt.
+### Ejemplos
+
+El selector **Ejemplos** carga cuatro tandas de características distintas, como pide la consigna. En cada una gana una estrategia y la página explica por qué. Gana la de menor TMRt; si empatan, la de menor fragmentación.
+
+| Tanda | Característica | Gana |
+|---|---|---|
+| 1 | trabajos grandes y chicos mezclados | First-fit |
+| 2 | un hueco justo para cada trabajo chico | Best-fit |
+| 3 | arribos espaciados | Next-fit |
+| 4 | ráfaga de trabajos medianos que llegan juntos | Worst-fit |
+
+### Criterios de la simulación
+
+- **Tabla de particiones:**
+  - empieza con una sola partición libre;
+  - el trabajo ocupa el principio del hueco elegido y el resto queda libre;
+  - al liberar, se unen las libres contiguas;
+  - no hay compactación.
+- **Cola de espera:** FIFO estricto. Si el primero no entra, los de atrás esperan.
+- **Tareas del SO:** se hacen de a una. Los trabajos cargados avanzan todos a la vez.
+- **Orden en un mismo tick:** primero las terminaciones y liberaciones, después los arribos y al final la selección.
+- **Next-fit** sigue desde la última partición elegida y da la vuelta.
+- **Best-fit y worst-fit:** si empatan, gana la menor dirección.
+- **Retorno de un trabajo:** va desde su arribo hasta el final de su liberación.
+- **Índice de fragmentación externa:** suma, tick a tick, de la memoria libre mientras el primero de la cola no entra en ningún hueco. *Pendiente de confirmar con la cátedra.*
+
+---
+
+## discosim: planificación de disco
+
+Simula el orden en que se atienden las peticiones a un disco y calcula el tiempo de acceso. Todas las peticiones están en la cola desde el principio y el dispositivo está siempre listo. Solo tiene interfaz web.
+
+### Datos
+
+- **Cadenas:** hasta dos (A y B), de al menos 15 peticiones cada una, escritas como pistas separadas por comas. Se simula la elegida.
+- **Parámetros del disco:**
+  - STM: seek time medio, en ms;
+  - VR: velocidad de rotación, en rpm;
+  - TT1S: transferencia de un sector, en ms;
+  - TB: tamaño de bloque, en sectores;
+  - TP: total de pistas, de 0 a TP;
+  - PC: posición de las cabezas;
+  - SC: sentido.
+- **N y k:** N es el largo de cada sublista en N-STEP-SCAN; k es la cantidad de peticiones de la primera lista en F-SCAN.
+
+Las cadenas y los parámetros se recuerdan en el navegador y se pueden guardar y cargar como archivo JSON.
+
+### Salidas
+
+- **Recorrido:**
+  - la cadena simulada, la estrategia y las sublistas;
+  - el gráfico del recorrido del brazo;
+  - el orden de atención, con la distancia de cada movimiento y la distancia total (dt).
+- **Tiempos:** rr = 30.000 / VR, tt1B = TT1S × TB y taT = st + rr + tt. Se muestra la cuenta y cuántos STM y rr se consideraron.
+- **Comparación:** los nueve algoritmos con los mismos datos.
+
+### Modelos de seek
+
+- **Consigna:** un STM por cada petición que obliga a mover el brazo. Con este modelo la distancia no cambia el taT, y varios algoritmos suelen empatar.
+- **Proporcional (opcional):** st = dt × (3 × STM / TP). Un seek medio equivale a recorrer un tercio del disco, así que gana el que mueve menos el brazo.
+
+### Ejemplos
+
+El selector **Ejemplos** carga una cadena por estrategia, con seek proporcional:
+
+| Ejemplo | Gana |
+|---|---|
+| La cadena ya viene en el orden óptimo | FIFO |
+| La misma, al revés | LIFO |
+| Grupos de peticiones cerca de la cabeza | SSTF |
+| Un grupo cercano contra el sentido tienta a SSTF | LOOK |
+| Todas adelante y la última en el extremo | Empatan SCAN, C-SCAN, C-LOOK, N-STEP y F-SCAN |
+
+SCAN, C-SCAN y C-LOOK no pueden recorrer menos que LOOK, porque la ida al extremo y el salto de retorno suman distancia. N-STEP y F-SCAN atienden cada sublista con SCAN. Su ventaja no es la distancia sino la equidad: ninguna petición espera más de un barrido.
+
+### Criterios de la simulación
+
+- **Pistas:** van de 0 a TP. *Pendiente de confirmar con la cátedra.*
+- **Sentido:** si PC = 0 es creciente; si PC = TP, decreciente. FIFO y LIFO no lo usan.
+- **SCAN y LOOK:** SCAN llega al extremo antes de volver, salvo que no queden peticiones del otro lado; LOOK vuelve en la última petición.
+- **C-SCAN y C-LOOK:** C-SCAN salta al extremo opuesto; C-LOOK, a la petición más lejana del otro lado. El salto suma distancia.
+- **SSTF:** a igual distancia, gana la petición que está en el sentido actual.
+- **N-STEP y F-SCAN:**
+  - N-STEP arma sublistas de N peticiones en el orden de la cadena;
+  - F-SCAN pone las primeras k peticiones en la primera lista y el resto en la segunda;
+  - cada sublista se atiende con SCAN.
+- **Misma pista:** las peticiones a la misma pista se atienden seguidas, sin movimiento.
+- **Tiempos con el modelo de la consigna:** *pendientes de confirmar con la cátedra.*
+
+---
 
 ## Estructura del proyecto
 
 ```
-src/schedsim/
-    process.py       Proceso, ráfagas, estados y transiciones válidas
-    eventos.py       Tipos de evento y causas de desalojo
-    planificador.py  FCFS, Round Robin, SPN, SRTN y Prioridad
-    motor.py         Simulación tick a tick con TIP, TFP y TCP
-    cargador.py      Lectura del archivo de entrada
-    metricas.py      Cálculo de los indicadores
-    salidas.py       Archivo de eventos y tabla de resultados
-    programa.py      Programa de terminal
-    web.py           Simulación y comparación en formato JSON
-    servidor.py      Servidor Flask de la interfaz web
-    static/          Página web
-tests/               Tests con pytest
+src/
+  simuladores/    Servidor común y portada (python -m simuladores)
+  schedsim/       Planificación de procesos
+      process.py, eventos.py, planificador.py, motor.py
+      cargador.py, metricas.py, salidas.py, programa.py
+      web.py, servidor.py, static/
+  memsim/         Particiones dinámicas
+      particiones.py, estrategias.py, trabajo.py, motor.py
+      cargador.py, metricas.py, salidas.py, programa.py
+      ejemplos.py, web.py, servidor.py, static/
+  discosim/       Planificación de disco
+      modelo.py, algoritmos.py, tiempos.py
+      ejemplos.py, web.py, servidor.py, static/
+tests/            Tests con pytest (test_mem_* y test_disco_* para memsim y discosim)
 ```
+
+En cada simulador, `web.py` devuelve los resultados en JSON y `servidor.py` es un Blueprint de Flask que el servidor común monta en su dirección.
 
 ## Tests
 
@@ -148,4 +311,13 @@ tests/               Tests con pytest
 pytest -v
 ```
 
-El proyecto se desarrolló con TDD. Los escenarios del motor se calcularon a mano antes de escribir cada test.
+El proyecto se desarrolló con TDD. Los escenarios se calcularon a mano, o con ejercicios de parcial, antes de escribir cada test. Los ejemplos de memoria y de disco también tienen tests: si un cambio en un algoritmo hace que un ejemplo deje de ganar, el test avisa.
+
+## Pendiente de confirmar con la cátedra
+
+- **schedsim:** si la llegada de un proceso interrumpe al que corre para hacer el TIP.
+- **memsim:** la definición del índice de fragmentación externa y el formato JSON común.
+- **discosim:**
+  - si las pistas van de 0 a TP;
+  - el modelo de tiempo de la consigna, en el que la distancia no influye en el taT;
+  - qué significa "la mejor estrategia" cuando empatan.

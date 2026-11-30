@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, send_from_directory
 
-from memsim.web import comparar, simular, texto_a_lista
+from memsim.web import comparar, ejemplos, simular, texto_a_lista
 
 bp = Blueprint("memoria", __name__, static_folder="static")
 
@@ -23,6 +23,11 @@ def api_comparar():
 @bp.post("/api/trabajos")
 def api_trabajos():
     return _responder(texto_a_lista(request.get_json(silent=True) or {}))
+
+
+@bp.get("/api/ejemplos")
+def api_ejemplos():
+    return jsonify(ejemplos())
 
 
 def _responder(resultado):

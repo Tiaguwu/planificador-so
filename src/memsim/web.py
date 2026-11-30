@@ -1,6 +1,7 @@
 from dataclasses import asdict
 
 from memsim.cargador import leer_trabajos
+from memsim.ejemplos import EJEMPLOS
 from memsim.metricas import calcular_metricas
 from memsim.motor import Motor
 from memsim.programa import ESTRATEGIAS, crear_estrategia
@@ -46,6 +47,11 @@ def comparar(datos):
             "fragmentacion": m.fragmentacion,
         })
     return {"comparacion": comparacion}
+
+
+def ejemplos():
+    """Las tandas de ejemplo para la página, con el nombre visible de la estrategia ganadora."""
+    return [{**e, "ganadora": ESTRATEGIAS[e["ganadora"]]} for e in EJEMPLOS]
 
 
 def texto_a_lista(datos):
