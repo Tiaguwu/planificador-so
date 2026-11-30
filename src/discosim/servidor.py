@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, send_from_directory
 
-from discosim.web import comparar, simular
+from discosim.web import comparar, ejemplos, simular
 
 bp = Blueprint("disco", __name__, static_folder="static")
 
@@ -18,6 +18,11 @@ def api_simular():
 @bp.post("/api/comparar")
 def api_comparar():
     return _responder(comparar(request.get_json(silent=True) or {}))
+
+
+@bp.get("/api/ejemplos")
+def api_ejemplos():
+    return jsonify(ejemplos())
 
 
 def _responder(resultado):

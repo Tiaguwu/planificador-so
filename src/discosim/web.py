@@ -1,6 +1,7 @@
 import re
 
 from discosim import algoritmos
+from discosim.ejemplos import EJEMPLOS
 from discosim.modelo import Peticion, Sentido, TipoPaso
 from discosim.tiempos import calcular_tiempos
 
@@ -68,6 +69,19 @@ def comparar(datos):
 
 
 # ---------- Lectura de datos ----------
+
+def ejemplos():
+    """Los ejemplos del paso 8 en JSON: pistas como texto (para el cuadro de la cadena) y ganadores como lista."""
+    return [
+        {
+            "nombre": e["nombre"],
+            "datos": {**e["datos"], "pistas": ", ".join(map(str, e["datos"]["pistas"]))},
+            "ganadores": [ALGORITMOS[a] for a in ALGORITMOS if a in e["ganadores"]],
+            "conclusion": e["conclusion"],
+        }
+        for e in EJEMPLOS
+    ]
+
 
 def _leer_disco(datos):
     disco = {

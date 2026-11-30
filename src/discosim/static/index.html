@@ -147,8 +147,12 @@ table.datos tr.futuro { opacity: .25; }
         <span style="padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">Cargar archivo…</span>
         <input type="file" id="cargar" accept="application/json,.json" hidden>
       </label>
+      <label style="display:inline-flex;align-items:center;gap:6px;color:var(--fg)">Ejemplos
+        <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
+      </label>
       <span class="nota" id="notaSentido"></span>
     </div>
+    <div id="conclusion" class="cuenta" hidden></div>
     <p id="error" role="alert"></p>
   </section>
 
@@ -425,6 +429,41 @@ function dibujarComparacion(comparacion, elegido) {
     </div>`).join("");
 }
 
+// ---------- Ejemplos (una cadena por estrategia) ----------
+
+let ejemplos = [];
+
+async function traerEjemplos() {
+  try {
+    ejemplos = await (await fetch("api/ejemplos")).json();
+  } catch (error) {
+    return;
+  }
+  $("ejemplo").innerHTML = '<option value="">Cargar ejemplo…</option>' +
+    ejemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
+}
+
+function cargarEjemplo(indice) {
+  const ejemplo = ejemplos[indice];
+  if (!ejemplo) return;
+  const { pistas, ...parametros } = ejemplo.datos;
+  const elegida = leerEstado().elegida;
+  aplicarEstado({ ...leerEstado(), ...parametros, ["cadena" + elegida]: pistas });
+  $("conclusion").hidden = false;
+  $("conclusion").innerHTML = `<b>${escapar(ejemplo.nombre)}</b> (cargado en la cadena ${elegida}, con seek proporcional)<br>` +
+    `Ganan en taT: ${ejemplo.ganadores.map(escapar).join(", ")}<br>${escapar(ejemplo.conclusion)}`;
+  simular();
+}
+
+$("ejemplo").addEventListener("change", (e) => {
+  cargarEjemplo(e.target.value);
+  e.target.value = "";
+});
+
+function ocultarConclusion() {
+  $("conclusion").hidden = true;
+}
+
 // ---------- Guardar y cargar ----------
 
 $("guardar").addEventListener("click", () => {
@@ -453,7 +492,7 @@ $("cargar").addEventListener("change", async (e) => {
 aplicarEstado(recuperar());
 dibujarCadenas();
 $("simular").addEventListener("click", simular);
-["cadenaA", "cadenaB", ...CAMPOS].forEach((id) => $(id).addEventListener("input", () => { dibujarCadenas(); simularPronto(); }));
+["cadenaA", "cadenaB", ...CAMPOS].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); dibujarCadenas(); simularPronto(); }));
 document.querySelectorAll('input[name="elegida"]').forEach((r) => r.addEventListener("change", () => { dibujarCadenas(); simularPronto(); }));
 $("paso").addEventListener("input", () => { detener(); irA(Number($("paso").value)); });
 $("inicio").addEventListener("click", () => { detener(); irA(0); });
@@ -461,6 +500,7 @@ $("fin").addEventListener("click", () => { detener(); irA(Infinity); });
 $("atras").addEventListener("click", () => { detener(); irA(pasoActual - 1); });
 $("adelante").addEventListener("click", () => { detener(); irA(pasoActual + 1); });
 $("play").addEventListener("click", reproducir);
+traerEjemplos();
 simular();
 </script>
 </body>
