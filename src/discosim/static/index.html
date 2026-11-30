@@ -48,8 +48,27 @@ button.principal { background: var(--accent); border-color: var(--accent); color
 .chips { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--mono); font-size: .75rem; }
 .chips span { background: var(--sunk); border-radius: 4px; padding: 1px 6px; }
 .chips span b { color: var(--muted); font-weight: 400; }
-.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+[hidden] { display: none !important; }
+input:not([type="radio"]):not([type="checkbox"]), select { width: 100%; min-width: 0; box-sizing: border-box; }
+.grupos { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: stretch; }
+@media (max-width: 980px) { .grupos { grid-template-columns: minmax(0, 1fr); } }
+.grupo input, .grupo select, .barra-acciones select { height: 38px; }
+.grupo { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.grupo legend { padding: 0 6px; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; align-content: start; }
+.campos .ancho { grid-column: 1 / -1; }
+.campos label { grid-template-rows: 1fr auto; }
+.campos label span { align-self: end; }
+.campos.disco { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.campos.cabezas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.campos label span b { color: var(--fg); }
+.barra-acciones { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.barra-acciones .ejemplos { flex: 1 1 280px; max-width: 460px; }
+.barra-acciones .archivo { display: flex; gap: 8px; margin-left: auto; }
+.boton-archivo { display: inline-flex; cursor: pointer; }
+.boton-archivo span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
+.boton-archivo span:hover { border-color: var(--accent); }
+#simular { padding: 8px 22px; }
 
 .columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
 table.datos { border-collapse: collapse; width: 100%; font-size: .88rem; }
@@ -114,43 +133,60 @@ table.datos tr.futuro { opacity: .25; }
     </div>
 
     <h2>Disco y algoritmo</h2>
-    <div class="campos">
-      <label>STM: seek time medio (ms) <input id="stm" type="number" min="0" step="any"></label>
-      <label>VR: velocidad de rotación (rpm) <input id="vr" type="number" min="1" step="any"></label>
-      <label>TT1S: transferencia de 1 sector (ms) <input id="tt1s" type="number" min="0" step="any"></label>
-      <label>TB: tamaño de bloque (sectores) <input id="tb" type="number" min="1"></label>
-      <label>TP: total de pistas (0 a TP) <input id="tp" type="number" min="1"></label>
-      <label>PC: posición de las cabezas <input id="pc" type="number" min="0"></label>
-      <label>SC: sentido
-        <select id="sc"><option value="C">C · creciente</option><option value="D">D · decreciente</option></select>
-      </label>
-      <label>Algoritmo
-        <select id="algoritmo">
-          <option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="SSTF">SSTF</option>
-          <option value="SCAN">SCAN</option><option value="CSCAN">C-SCAN</option><option value="LOOK">LOOK</option>
-          <option value="CLOOK">C-LOOK</option><option value="NSTEP">N-STEP-SCAN</option><option value="FSCAN">F-SCAN</option>
-        </select>
-      </label>
-      <label id="campoN">N (largo de cada sublista) <input id="n" type="number" min="1"></label>
-      <label id="campoK">F-SCAN: peticiones en la 1.ª lista <input id="k" type="number" min="1"></label>
-      <label>Modelo de seek
-        <select id="modelo">
-          <option value="promedio">STM por movimiento (consigna)</option>
-          <option value="proporcional">proporcional a la distancia</option>
-        </select>
-      </label>
+    <div class="grupos">
+      <fieldset class="grupo">
+        <legend>Disco</legend>
+        <div class="campos disco">
+          <label><span><b>STM</b> seek medio (ms)</span><input id="stm" type="number" min="0" step="any"></label>
+          <label><span><b>VR</b> rotación (rpm)</span><input id="vr" type="number" min="1" step="any"></label>
+          <label><span><b>TT1S</b> 1 sector (ms)</span><input id="tt1s" type="number" min="0" step="any"></label>
+          <label><span><b>TB</b> bloque (sectores)</span><input id="tb" type="number" min="1"></label>
+          <label><span><b>TP</b> pistas (0 a TP)</span><input id="tp" type="number" min="1"></label>
+        </div>
+      </fieldset>
+      <fieldset class="grupo">
+        <legend>Cabezas</legend>
+        <div class="campos cabezas">
+          <label><span><b>PC</b> posición</span><input id="pc" type="number" min="0"></label>
+          <label><span><b>SC</b> sentido</span>
+            <select id="sc"><option value="C">C · creciente</option><option value="D">D · decreciente</option></select>
+          </label>
+        </div>
+        <p class="nota" id="notaSentido"></p>
+      </fieldset>
+      <fieldset class="grupo">
+        <legend>Algoritmo</legend>
+        <div class="campos">
+          <label><span>Algoritmo</span>
+            <select id="algoritmo">
+              <option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="SSTF">SSTF</option>
+              <option value="SCAN">SCAN</option><option value="CSCAN">C-SCAN</option><option value="LOOK">LOOK</option>
+              <option value="CLOOK">C-LOOK</option><option value="NSTEP">N-STEP-SCAN</option><option value="FSCAN">F-SCAN</option>
+            </select>
+          </label>
+          <label id="campoN"><span><b>N</b> largo de sublista</span><input id="n" type="number" min="1"></label>
+          <label id="campoK"><span><b>k</b> en la 1.ª lista</span><input id="k" type="number" min="1"></label>
+          <label class="ancho"><span>Modelo de seek</span>
+            <select id="modelo">
+              <option value="promedio">STM por movimiento (consigna)</option>
+              <option value="proporcional">proporcional a la distancia</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
     </div>
-    <div class="acciones">
+    <div class="barra-acciones">
       <button class="principal" id="simular">Simular</button>
-      <button id="guardar">Guardar cadenas y parámetros</button>
-      <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--fg)">
-        <span style="padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">Cargar archivo…</span>
-        <input type="file" id="cargar" accept="application/json,.json" hidden>
-      </label>
-      <label style="display:inline-flex;align-items:center;gap:6px;color:var(--fg)">Ejemplos
+      <label class="ejemplos"><span>Ejemplos</span>
         <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
       </label>
-      <span class="nota" id="notaSentido"></span>
+      <div class="archivo">
+        <button id="guardar">Guardar</button>
+        <label class="boton-archivo">
+          <span>Cargar…</span>
+          <input type="file" id="cargar" accept="application/json,.json" hidden>
+        </label>
+      </div>
     </div>
     <div id="conclusion" class="cuenta" hidden></div>
     <p id="error" role="alert"></p>

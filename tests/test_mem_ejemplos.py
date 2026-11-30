@@ -37,6 +37,7 @@ def test_las_tandas_son_de_caracteristicas_distintas():
 @pytest.mark.parametrize("ejemplo", EJEMPLOS, ids=IDS)
 def test_cada_tanda_simula_su_ganadora_y_tiene_conclusion(ejemplo):
     assert ejemplo["datos"]["estrategia"] == ejemplo["ganadora"]
+    assert ejemplo["datos"]["seleccion"] == ejemplo["datos"]["carga"] == ejemplo["datos"]["liberacion"] == 0
     assert ejemplo["conclusion"]
 
 
@@ -47,7 +48,7 @@ def test_los_ejemplos_en_json_para_la_pagina():
     assert len(resultado) == len(EJEMPLOS)
     assert resultado[0]["nombre"] == "First-fit gana"
     assert resultado[0]["ganadora"] == "First-fit"
-    assert resultado[0]["datos"]["trabajos"][0] == {"nombre": "T1", "arribo": 0, "duracion": 3, "memoria": 50}
+    assert resultado[0]["datos"]["trabajos"][0] == {"nombre": "T1", "arribo": 0, "duracion": 6, "memoria": 35}
 
 
 def test_servidor_entrega_los_ejemplos():

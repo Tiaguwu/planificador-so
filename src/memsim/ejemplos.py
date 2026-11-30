@@ -1,9 +1,10 @@
 """Cuatro tandas de características distintas: en cada una gana una estrategia (ME-27).
 
 Gana la de menor tiempo medio de retorno (TMRt); a igual TMRt, la de menor fragmentación.
+Los tiempos del SO van en 0, como en los ejercicios de la materia.
 """
 
-_TIEMPOS = {"memoria": 100, "seleccion": 1, "carga": 1, "liberacion": 1}
+_TIEMPOS = {"memoria": 100, "seleccion": 0, "carga": 0, "liberacion": 0}
 
 
 def _datos(estrategia, trabajos):
@@ -14,46 +15,46 @@ def _datos(estrategia, trabajos):
 EJEMPLOS = [
     {
         "nombre": "First-fit gana",
-        "caracteristica": "trabajos grandes y chicos mezclados",
-        "datos": _datos("a", [("T1", 0, 3, 50), ("T2", 3, 4, 15), ("T3", 5, 8, 30),
-                              ("T4", 5, 7, 15), ("T5", 6, 9, 55), ("T6", 7, 9, 50)]),
+        "caracteristica": "trabajos que llenan justo el hueco del principio",
+        "datos": _datos("a", [("T1", 0, 6, 35), ("T2", 3, 9, 15), ("T3", 4, 7, 20),
+                              ("T4", 6, 9, 20), ("T5", 6, 6, 15), ("T6", 6, 6, 30)]),
         "ganadora": "a",
         "conclusion": (
-            "First-fit acomoda T3 y T4 al principio, uno al lado del otro, y deja libre la parte alta: "
-            "cuando T2 termina se forma un hueco de 55 y T5 entra enseguida. Best-fit y next-fit mandan "
-            "T3 arriba (dirección 65) y worst-fit manda ahí a T4: ese trabajo en la zona alta parte la "
-            "memoria y T5 tiene que esperar."
+            "En el tick 6 llegan juntos T4 (20), T5 (15) y T6 (30), y hay dos huecos: 35 al principio "
+            "y 30 al final. First-fit pone T4 y T5 al principio y lo llena justo (20 + 15 = 35); T6 entra "
+            "exacto en el de 30. Best-fit y next-fit ponen T4 en el hueco de 30 y worst-fit pone ahí a T5: "
+            "ese hueco se rompe y T6 tiene que esperar."
         ),
     },
     {
         "nombre": "Best-fit gana",
-        "caracteristica": "un hueco justo para cada trabajo chico",
-        "datos": _datos("b", [("T1", 0, 2, 35), ("T2", 2, 10, 55), ("T3", 3, 4, 15),
-                              ("T4", 3, 5, 10), ("T5", 4, 10, 20)]),
+        "caracteristica": "un hueco justo para cada trabajo",
+        "datos": _datos("b", [("T1", 0, 2, 60), ("T2", 0, 9, 30), ("T3", 1, 4, 15),
+                              ("T4", 4, 8, 10), ("T5", 4, 8, 45), ("T6", 5, 4, 45)]),
         "ganadora": "b",
         "conclusion": (
-            "Best-fit pone T4 (10) en el hueco exacto del final y deja intacto el de 20 para T5. "
-            "Las demás parten el hueco de 20 con T4: quedan dos huecos de 10, hay 20 libres pero no "
-            "contiguos (fragmentación externa) y T5 espera."
+            "En el tick 4 llegan T4 (10) y T5 (45), y hay dos huecos justos: 10 al final y 45 en el medio. "
+            "Best-fit pone cada uno en su hueco exacto. Las demás ponen T4 en el hueco de 45, que queda "
+            "en 35: hay 45 libres pero no contiguos (fragmentación externa) y T5 espera hasta que termina T2."
         ),
     },
     {
         "nombre": "Next-fit gana",
-        "caracteristica": "arribos espaciados, uno cada 3 ticks",
-        "datos": _datos("c", [("T1", 0, 3, 40), ("T2", 3, 3, 20), ("T3", 6, 5, 35),
-                              ("T4", 9, 10, 50), ("T5", 12, 9, 40), ("T6", 15, 8, 20)]),
+        "caracteristica": "dos huecos iguales: importa cuál se elige",
+        "datos": _datos("c", [("T1", 0, 2, 35), ("T2", 0, 5, 30), ("T3", 2, 4, 25),
+                              ("T4", 3, 9, 55), ("T5", 4, 5, 35)]),
         "ganadora": "c",
         "conclusion": (
-            "Next-fit sigue desde donde dejó: pone T3 en la zona alta y los trabajos rotan por toda la "
-            "memoria. Cuando T3 termina, su hueco se une con el libre de al lado y T5 (40) entra. "
-            "Las otras tres ponen todo al principio (con huecos de 40 y 40, best-fit y worst-fit "
-            "desempatan por la menor dirección): T4 queda en el medio y T5 no entra en ninguno de los "
-            "huecos que quedan (35 y 15)."
+            "Cuando llega T3 hay dos huecos de 35, uno al principio y otro al final. Next-fit sigue desde "
+            "donde dejó y lo pone al final; así, cuando T2 termina, queda un bloque de 65 al principio para "
+            "T4 (55), y cuando T3 termina su hueco se une con el resto y T5 (35) entra. Las demás eligen el "
+            "del principio (best-fit y worst-fit desempatan por la menor dirección): T4 queda en el medio y "
+            "los huecos que quedan (25 y 20) no alcanzan para T5."
         ),
     },
     {
         "nombre": "Worst-fit gana",
-        "caracteristica": "ráfaga de trabajos medianos que llegan juntos",
+        "caracteristica": "un trabajo grande que necesita la memoria sin cortes",
         "datos": _datos("d", [("T1", 0, 9, 45), ("T2", 2, 10, 25), ("T3", 2, 3, 35),
                               ("T4", 2, 7, 10), ("T5", 4, 9, 60), ("T6", 5, 8, 15)]),
         "ganadora": "d",

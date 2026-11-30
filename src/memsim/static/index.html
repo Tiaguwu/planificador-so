@@ -41,6 +41,8 @@ textarea, input, select {
 textarea { min-height: 150px; resize: vertical; }
 .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
 .campos .ancho { grid-column: 1 / -1; }
+.campos select, .campos input { width: 100%; min-width: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
 #conclusion { background: var(--sunk); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 12px; font-size: .9rem; margin: 0; }
 #error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
 button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
@@ -66,6 +68,8 @@ table.editor input { width: 6em; padding: 4px 6px; }
 #mapa .futuro { opacity: 0; }
 #mapa .borde { fill: none; stroke: var(--panel); stroke-width: 1; }
 #mapa .actual { fill: none; stroke: var(--accent); stroke-width: 2; }
+#mapa .fase { fill: url(#rayado); }
+#mapa text.fase-letra { fill: #fff; font-size: 9px; font-weight: 700; }
 
 /* Barra de memoria del tick */
 .barra-memoria { display: flex; height: 46px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
@@ -160,9 +164,9 @@ C,2,4,30</textarea>
           </select>
         </label>
         <label class="ancho">Memoria para usuarios <input id="memoria" type="number" min="1" value="100"></label>
-        <label>Selección <input id="seleccion" type="number" min="0" value="1"></label>
-        <label>Carga <input id="carga" type="number" min="0" value="2"></label>
-        <label>Liberación <input id="liberacion" type="number" min="0" value="1"></label>
+        <label>Selección <input id="seleccion" type="number" min="0" value="0"></label>
+        <label>Carga <input id="carga" type="number" min="0" value="0"></label>
+        <label>Liberación <input id="liberacion" type="number" min="0" value="0"></label>
         <label class="ancho">Ejemplos (una tanda en la que gana cada estrategia)
           <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
         </label>
@@ -192,7 +196,7 @@ C,2,4,30</textarea>
       </label>
     </div>
     <div class="mapa-caja"><svg id="mapa" role="img" aria-label="Mapa de memoria: tiempo en horizontal, direcciones en vertical"></svg></div>
-    <p class="nota">Cada columna es un tick y la altura representa las direcciones de memoria (0 arriba). Cada trabajo es un rectángulo de su color, desde que se le asigna la partición hasta que se libera; lo gris es memoria libre.</p>
+    <p class="nota">Cada columna es un tick y la altura representa las direcciones de memoria (0 arriba). Cada trabajo ocupa su partición desde que el SO la selecciona hasta que termina de liberarla: la parte <b>sólida</b> es su duración en memoria, y la <b>rayada</b> es el tiempo del SO (C = carga, L = liberación, contando la espera si el SO está ocupado con otra tarea). Lo gris es memoria libre.</p>
     <h2>Memoria en el tick actual</h2>
     <div class="barra-memoria" id="barra"></div>
     <div class="estado" id="estado"></div>
@@ -352,6 +356,18 @@ function colorDe(nombre) {
 
 const ANCHO_TICK = 26, ALTO = 260, MARGEN_IZQ = 44, MARGEN_SUP = 18;
 
+// Fases del SO dentro de la partición: rayadas, para que lo sólido sea la duración del trabajo.
+const FASE = {
+  SELECCIONANDO: { letra: "S", texto: "el SO está seleccionando" },
+  CARGANDO: { letra: "C", texto: "el SO lo está cargando" },
+  LIBERANDO: { letra: "L", texto: "el SO está liberando la partición" },
+};
+
+function estadoDe(registro, nombre) {
+  const i = resultado.trabajos.findIndex((t) => t.nombre === nombre);
+  return registro.estados[i];
+}
+
 function dibujarMapa() {
   const { historial, memoria } = resultado;
   const y = (direccion) => MARGEN_SUP + (direccion / memoria) * ALTO;
@@ -364,7 +380,13 @@ function dibujarMapa() {
     r.tabla.forEach((p) => {
       const color = p.trabajo === null ? "var(--libre)" : colorDe(p.trabajo);
       const titulo = p.trabajo === null ? `libre: ${p.tamanio} desde ${p.inicio}` : `${p.trabajo}: ${p.tamanio} desde ${p.inicio}`;
-      columna += `<rect x="${x}" y="${y(p.inicio)}" width="${ANCHO_TICK}" height="${y(p.inicio + p.tamanio) - y(p.inicio)}" fill="${color}"><title>t=${t} · partición ${p.id} · ${escapar(titulo)}</title></rect>`;
+      const fase = p.trabajo === null ? null : FASE[estadoDe(r, p.trabajo)];
+      const tituloFase = fase ? ` · ${fase.texto}` : "";
+      columna += `<rect x="${x}" y="${y(p.inicio)}" width="${ANCHO_TICK}" height="${y(p.inicio + p.tamanio) - y(p.inicio)}" fill="${color}"><title>t=${t} · partición ${p.id} · ${escapar(titulo)}${tituloFase}</title></rect>`;
+      if (fase) {
+        columna += `<rect class="fase" x="${x}" y="${y(p.inicio)}" width="${ANCHO_TICK}" height="${y(p.inicio + p.tamanio) - y(p.inicio)}" pointer-events="none"></rect>`;
+        columna += `<text class="fase-letra" x="${x + ANCHO_TICK / 2}" y="${y(p.inicio + p.tamanio) - 4}" text-anchor="middle">${fase.letra}</text>`;
+      }
       columna += `<line class="borde" x1="${x}" x2="${x + ANCHO_TICK}" y1="${y(p.inicio)}" y2="${y(p.inicio)}" style="stroke:var(--panel)"></line>`;
       const anterior = t > 0 ? historial[t - 1].tabla.find((q) => q.trabajo === p.trabajo && q.inicio === p.inicio) : null;
       const alto = y(p.inicio + p.tamanio) - y(p.inicio);
@@ -379,6 +401,8 @@ function dibujarMapa() {
   [0, memoria / 2, memoria].forEach((d) => {
     svg += `<text x="${MARGEN_IZQ - 4}" y="${y(d) + 4}" text-anchor="end">${Math.round(d)}</text>`;
   });
+  svg = `<defs><pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+    `<rect width="6" height="6" fill="rgba(0,0,0,.35)"></rect><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,.35)" stroke-width="3"></line></pattern></defs>` + svg;
   svg += `<rect class="actual" id="marcaActual" x="0" y="${MARGEN_SUP}" width="${ANCHO_TICK}" height="${ALTO}"></rect>`;
 
   const mapa = $("mapa");

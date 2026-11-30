@@ -199,10 +199,12 @@ El selector **Ejemplos** carga cuatro tandas de características distintas, como
 
 | Tanda | Característica | Gana |
 |---|---|---|
-| 1 | trabajos grandes y chicos mezclados | First-fit |
-| 2 | un hueco justo para cada trabajo chico | Best-fit |
-| 3 | arribos espaciados | Next-fit |
-| 4 | ráfaga de trabajos medianos que llegan juntos | Worst-fit |
+| 1 | trabajos que llenan justo el hueco del principio | First-fit |
+| 2 | un hueco justo para cada trabajo | Best-fit |
+| 3 | dos huecos iguales: importa cuál se elige | Next-fit |
+| 4 | un trabajo grande que necesita la memoria sin cortes | Worst-fit |
+
+Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y la página arranca así. Si se cargan tiempos mayores que 0, el mapa muestra rayada la parte de cada partición que el SO está cargando (C) o liberando (L), y sólida la duración del trabajo.
 
 ### Criterios de la simulación
 
