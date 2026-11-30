@@ -215,6 +215,7 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
   - no hay compactación.
 - **Cola de espera:** FIFO estricto. Si el primero no entra, los de atrás esperan.
 - **Tareas del SO:** se hacen de a una. Los trabajos cargados avanzan todos a la vez.
+- **Una asignación por unidad de tiempo:** aunque la selección dure 0, el SO asigna como máximo un trabajo por tick. Si llegan varios juntos y entran todos, entran de a uno: en el tick de llegada, en el siguiente, y así. Liberar no ocupa ese turno: el que estaba esperando puede entrar en el mismo tick en que otro libera.
 - **Orden en un mismo tick:** primero las terminaciones y liberaciones, después los arribos y al final la selección.
 - **Next-fit** sigue desde la última partición elegida y da la vuelta.
 - **Best-fit y worst-fit:** si empatan, gana la menor dirección.

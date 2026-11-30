@@ -94,3 +94,27 @@ def test_historial_del_escenario_2():
     ]
     assert historial[1].tabla == (Particion(1, 0, 60, "A"), Particion(2, 60, 40))
     assert historial[7].tabla == (Particion(1, 0, 100),)
+
+
+def test_una_asignacion_por_tick_aunque_los_tiempos_del_so_sean_0():
+    trabajos = [Trabajo("A", 0, 3, 20), Trabajo("B", 0, 3, 20), Trabajo("C", 0, 3, 20)]
+    motor = Motor(trabajos, FirstFit(), 100, seleccion=0, carga=0, liberacion=0)
+
+    eventos = motor.ejecutar()
+
+    def ticks(tipo):
+        return [(e.trabajo, e.tick) for e in eventos if e.tipo == tipo]
+
+    assert ticks(TipoEvento.SELECCION) == [("A", 0), ("B", 1), ("C", 2)]
+    assert ticks(TipoEvento.LIBERACION) == [("A", 3), ("B", 4), ("C", 5)]
+    assert motor.fragmentacion == 0
+
+
+def test_la_liberacion_no_ocupa_el_turno_de_asignacion():
+    trabajos = [Trabajo("A", 0, 2, 100), Trabajo("B", 1, 2, 100)]
+    motor = Motor(trabajos, FirstFit(), 100, seleccion=0, carga=0, liberacion=0)
+
+    eventos = motor.ejecutar()
+
+    seleccion_b = [e.tick for e in eventos if e.tipo == TipoEvento.SELECCION and e.trabajo == "B"]
+    assert seleccion_b == [2]

@@ -72,6 +72,7 @@ class Motor:
         self._cola = deque()
         self._tareas = deque()
         self._seleccionando = False
+        self._ultima_seleccion = None  # instante en que empezó la última selección (ME-29)
         self._estados = {t.nombre: EstadoTrabajo.NUEVO for t in self._trabajos}
         self._restante = {}
         self._fin_pendientes = []
@@ -123,9 +124,13 @@ class Motor:
         self._intentar_seleccion()
 
     def _intentar_seleccion(self):
-        while not self._seleccionando and self._cola and self._entra(self._cola[0]):
+        # Como máximo una selección por instante, aunque dure 0 (ME-29)
+        if self._ultima_seleccion == self._t:
+            return
+        if not self._seleccionando and self._cola and self._entra(self._cola[0]):
             trabajo = self._cola.popleft()
             self._seleccionando = True
+            self._ultima_seleccion = self._t
             self._estados[trabajo.nombre] = EstadoTrabajo.SELECCIONANDO
             self._encolar_tarea(TipoTarea.SELECCION, trabajo)
 

@@ -41,15 +41,15 @@ EJEMPLOS = [
     {
         "nombre": "Next-fit gana",
         "caracteristica": "dos huecos iguales: importa cuál se elige",
-        "datos": _datos("c", [("T1", 0, 2, 35), ("T2", 0, 5, 30), ("T3", 2, 4, 25),
-                              ("T4", 3, 9, 55), ("T5", 4, 5, 35)]),
+        "datos": _datos("c", [("T1", 0, 2, 45), ("T2", 0, 7, 10), ("T3", 1, 8, 25),
+                              ("T4", 2, 9, 55), ("T5", 3, 8, 35), ("T6", 3, 6, 10)]),
         "ganadora": "c",
         "conclusion": (
-            "Cuando llega T3 hay dos huecos de 35, uno al principio y otro al final. Next-fit sigue desde "
-            "donde dejó y lo pone al final; así, cuando T2 termina, queda un bloque de 65 al principio para "
-            "T4 (55), y cuando T3 termina su hueco se une con el resto y T5 (35) entra. Las demás eligen el "
-            "del principio (best-fit y worst-fit desempatan por la menor dirección): T4 queda en el medio y "
-            "los huecos que quedan (25 y 20) no alcanzan para T5."
+            "Cuando T1 termina quedan dos huecos de 45, uno al principio y otro al final. Next-fit sigue "
+            "desde donde dejó y pone T3 en el del final; así, cuando T2 termina, queda un bloque de 55 al "
+            "principio justo para T4, y cuando T3 termina su hueco se une con el resto y entran T5 (35) y "
+            "T6. Las demás ponen T3 al principio (best-fit y worst-fit desempatan por la menor dirección): "
+            "T4 queda en el medio y los huecos que quedan (25 y 20) no alcanzan para T5."
         ),
     },
     {
