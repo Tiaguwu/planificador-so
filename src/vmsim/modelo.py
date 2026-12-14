@@ -26,6 +26,11 @@ class Paso:
     fallo: bool
     victima: int | None = None
     a_disco: bool = False  # la víctima estaba modificada
+    # Solo en los relojes (en los demás quedan en None / vacío):
+    bits_r: tuple | None = None   # bit R de cada marco (0 si está vacío)
+    bits_m: tuple | None = None   # bit M de cada marco
+    puntero: int | None = None    # marco al que apunta el puntero después del paso
+    recorrido: tuple = ()         # marcos que miró el puntero para elegir la víctima
 
 
 @dataclass(frozen=True)
