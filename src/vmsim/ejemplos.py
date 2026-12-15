@@ -60,3 +60,47 @@ EJEMPLOS = [
         ),
     },
 ]
+
+
+# ---------- Etapa 2: traducción de direcciones con TLB ----------
+
+_TIEMPOS = {"tamanio_pagina": 1024, "t_tlb": 20, "t_mem": 100, "t_fallo": 1000}
+
+EJEMPLOS_TRADUCCION = [
+    {
+        "nombre": "Localidad: la TLB acierta casi siempre",
+        "datos": {**_TIEMPOS, "direcciones": "100, 104, 108, 1124, 1128, 112, 116, 1132, 120, 1136",
+                  "marcos": 3, "algoritmo": "LRU", "entradas_tlb": 2, "reemplazo_tlb": "LRU"},
+        "tasa_minima": 0.8,
+        "conclusion": (
+            "El programa recorre datos que están cerca (dos páginas, la 0 y la 1). Solo fallan en la TLB los "
+            "dos primeros accesos a cada página; después la traducción ya está y cada acceso cuesta "
+            "t_TLB + t_mem. Con 8 aciertos de 10, el TAE de la fórmula queda en 140 ns, cerca de los 100 ns "
+            "de un acceso directo: por eso una TLB chica alcanza."
+        ),
+    },
+    {
+        "nombre": "Ciclo más grande que la TLB: falla siempre",
+        "datos": {**_TIEMPOS, "direcciones": "0, 1024, 2048, 4, 1028, 2052, 8, 1032, 2056",
+                  "marcos": 3, "algoritmo": "LRU", "entradas_tlb": 2, "reemplazo_tlb": "LRU"},
+        "tasa_maxima": 0.0,
+        "conclusion": (
+            "Se recorren tres páginas en ciclo (0, 1, 2, 0, 1, 2…) con una TLB de 2 entradas y LRU: justo antes "
+            "de volver a necesitar una página, LRU la saca porque es la usada hace más tiempo. La TLB no acierta "
+            "nunca, aunque las tres páginas están en memoria (solo 3 fallos de página). Probá con 3 entradas: "
+            "acierta todo lo demás."
+        ),
+    },
+    {
+        "nombre": "Invalidación: la página sale de memoria",
+        "datos": {**_TIEMPOS, "direcciones": "3500, 3600, 100, 3700, 2100, 50",
+                  "marcos": 2, "algoritmo": "FIFO", "entradas_tlb": 1, "reemplazo_tlb": "FIFO"},
+        "invalida_en": 5,
+        "conclusion": (
+            "En el acceso 5 FIFO saca la página 3 del marco 0 para cargar la 2. La TLB tenía 3 → marco 0: si no "
+            "se borrara, un pedido a la página 3 iría al marco 0 y leería los datos de la 2. Por eso, cuando una "
+            "página sale de memoria, su entrada en la TLB se invalida. Fijate también en la diferencia entre el "
+            "TAE simulado y el de la fórmula: la fórmula no cuenta los fallos de página."
+        ),
+    },
+]

@@ -7,7 +7,7 @@ Simuladores para la materia Sistemas Operativos, pensados para usar en clase. La
 | **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) | `/planificacion/` |
 | **memsim** | Memoria con particiones dinámicas (first, best, next y worst-fit) | `/memoria/` |
 | **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN) | `/disco/` |
-| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado) | `/memoria-virtual/` |
+| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado) y traducción de direcciones con TLB | `/memoria-virtual/` |
 
 ## Requisitos
 
@@ -226,7 +226,7 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
 
 ## vmsim: memoria virtual
 
-Simula el reemplazo de páginas de un proceso con una cantidad fija de marcos. Solo tiene interfaz web. En una etapa siguiente se va a sumar la traducción de direcciones con TLB.
+Simula la memoria virtual de un proceso con una cantidad fija de marcos, en dos pestañas: **reemplazo de páginas** y **traducción de direcciones con TLB**. Solo tiene interfaz web.
 
 ### Datos
 
@@ -252,6 +252,16 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 | La aproximación ayuda | Reloj | el bit R le da otra oportunidad a la página que se vuelve a pedir |
 | Páginas escritas | Reloj mejorado | prefiere sacar páginas limpias: menos fallos y ninguna escritura a disco |
 | Anomalía de Belady | — | FIFO hace 9 fallos con 3 marcos y 10 con 4 |
+
+### Traducción de direcciones (pestaña TLB)
+
+- **Datos:** direcciones lógicas (en decimal, `0x` hexa o `0b` binario; `w` al final si es escritura), tamaño de página, marcos y algoritmo de reemplazo, entradas de la TLB y su reemplazo (FIFO o LRU), y los tiempos de TLB, memoria y fallo de página.
+- **Paginación por demanda:** la memoria arranca vacía; las páginas de las direcciones forman una cadena de referencias que decide el algoritmo de reemplazo elegido.
+- **Cada acceso, paso a paso:** la dirección en binario partida en página y desplazamiento, acierto o fallo en la TLB, fallo de página, marco, dirección física (el desplazamiento pasa igual), tiempo y qué entró o salió de la TLB y de la memoria, con el estado de la TLB y de los marcos.
+- **Costo de cada acceso** (primero se consulta la TLB): acierto = t TLB + t memoria; fallo de TLB = t TLB + 2 × t memoria; fallo de página = además, el tiempo de fallo.
+- **Invalidación:** si una página sale de memoria, su entrada en la TLB se borra.
+- **TAE:** el simulado (promedio de los tiempos) y el de la fórmula de la práctica, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con las cuentas escritas. Si difieren es por los fallos de página, que la fórmula no cuenta.
+- **Ejemplos:** localidad (la TLB acierta casi siempre), un ciclo más grande que la TLB (no acierta nunca) e invalidación.
 
 ### Criterios de la simulación
 
@@ -341,7 +351,8 @@ src/
       cargador.py, metricas.py, salidas.py, programa.py
       ejemplos.py, web.py, servidor.py, static/
   vmsim/          Memoria virtual
-      modelo.py, algoritmos.py, web.py, servidor.py, static/
+      modelo.py, algoritmos.py, direcciones.py, tlb.py, accesos.py
+      ejemplos.py, web.py, servidor.py, static/
   discosim/       Planificación de disco
       modelo.py, algoritmos.py, tiempos.py
       ejemplos.py, web.py, servidor.py, static/

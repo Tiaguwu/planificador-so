@@ -105,6 +105,39 @@ table.marcos thead th.actual { outline: none; color: var(--accent); }
 #curva .eje { stroke: var(--line); }
 #curva .actual { stroke: var(--accent); stroke-dasharray: 3 3; }
 #belady { margin: 0; font-size: .9rem; }
+
+/* Pestañas */
+.pestanas { max-width: 1200px; margin: 16px auto 0; padding: 0 24px; display: flex; gap: 6px; }
+.pestanas button { border-radius: 8px 8px 0 0; border-bottom: none; padding: 8px 16px; font-weight: 600; color: var(--muted); }
+.pestanas button[aria-selected="true"] { background: var(--panel); color: var(--fg); border-color: var(--line); box-shadow: inset 0 3px 0 var(--accent); }
+.vista { display: grid; gap: 20px; }
+main { padding-top: 0; }
+.pestanas + main { margin-top: -1px; }
+
+/* Traducción de direcciones */
+.datos-t { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.datos-t .ancho { grid-column: 1 / -1; }
+.datos-t input, .datos-t select { height: 38px; }
+table.accesos { border-collapse: collapse; width: 100%; font-family: var(--mono); font-size: .85rem; }
+table.accesos th { text-align: left; color: var(--muted); font-weight: 600; font-size: .75rem; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.accesos td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; transition: background .25s, opacity .25s; }
+table.accesos tr { cursor: pointer; }
+table.accesos tr.futuro td { opacity: .25; }
+table.accesos tr.actual td { background: var(--sunk); }
+table.accesos tr.actual td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.bits-p { color: var(--c2); font-weight: 700; }
+.bits-d { color: var(--c1); }
+.si { color: var(--ok); font-weight: 700; }
+.no { color: var(--error); font-weight: 700; }
+.notas { color: var(--muted); font-family: system-ui, sans-serif; font-size: .8rem; white-space: normal; }
+.estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.estado table { border-collapse: separate; border-spacing: 3px; font-family: var(--mono); font-size: .9rem; }
+.estado th { color: var(--muted); font-size: .75rem; text-align: left; padding: 2px 6px; font-weight: 600; }
+.estado td { background: var(--panel); border-radius: 5px; padding: 4px 10px; text-align: center; min-width: 44px; transition: background .25s; }
+.estado td.vacio { background: transparent; color: var(--muted); }
+.estado td.nuevo { background: var(--accent); color: var(--panel); font-weight: 700; }
+.estado .caja { background: var(--sunk); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; align-content: start; }
+.cuenta { font-family: var(--mono); font-size: .85rem; background: var(--sunk); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin: 0; }
 #belady b { color: var(--error); }
 </style>
 </head>
@@ -112,9 +145,14 @@ table.marcos thead th.actual { outline: none; color: var(--accent); }
 <header>
   <a href="../">← Simuladores</a>
   <h1>vmsim</h1>
-  <p>Memoria virtual: reemplazo de páginas con Óptimo, FIFO, LRU, Reloj y Reloj mejorado.</p>
+  <p>Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado) y traducción de direcciones con TLB.</p>
 </header>
+<nav class="pestanas" role="tablist">
+  <button role="tab" id="pestanaReemplazo" aria-selected="true">Reemplazo de páginas</button>
+  <button role="tab" id="pestanaTraduccion" aria-selected="false">Traducción de direcciones (TLB)</button>
+</nav>
 <main>
+ <div class="vista" id="vistaReemplazo">
   <section>
     <h2>Datos</h2>
     <div class="datos">
@@ -172,6 +210,79 @@ table.marcos thead th.actual { outline: none; color: var(--accent); }
     <p id="belady"></p>
     <p class="nota">La barra es la cantidad de fallos con los marcos elegidos; ★ marca el mejor algoritmo real (el Óptimo es la referencia: necesita conocer el futuro). La curva muestra los fallos de cada algoritmo según la cantidad de marcos: si una línea sube al agregar un marco, es la anomalía de Belady. Hacé clic en un algoritmo para verlo.</p>
   </section>
+ </div>
+
+ <div class="vista" id="vistaTraduccion" hidden>
+  <section>
+    <h2>Datos</h2>
+    <div class="datos-t">
+      <label class="ancho"><span>Direcciones lógicas (decimal, <code>0x</code> hexa o <code>0b</code> binario; <code>w</code> al final si es escritura)</span>
+        <input id="t_direcciones" value="3500, 3600, 100, 3700, 2100, 50">
+      </label>
+      <label>Tamaño de página (bytes)
+        <select id="t_tamanio">
+          <option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option><option>8192</option>
+        </select>
+      </label>
+      <label>Marcos
+        <input id="t_marcos" type="number" min="1" max="20" value="2">
+      </label>
+      <label>Reemplazo de páginas
+        <select id="t_algoritmo">
+          <option value="OPTIMO">Óptimo</option><option value="FIFO" selected>FIFO</option><option value="LRU">LRU</option>
+          <option value="RELOJ">Reloj</option><option value="RELOJ_MEJORADO">Reloj mejorado</option>
+        </select>
+      </label>
+      <label>Entradas de la TLB
+        <input id="t_entradas" type="number" min="1" max="16" value="1">
+      </label>
+      <label>Reemplazo de la TLB
+        <select id="t_reemplazo"><option>FIFO</option><option>LRU</option></select>
+      </label>
+      <label>t TLB (ns)
+        <input id="t_tlb" type="number" min="0" step="any" value="20">
+      </label>
+      <label>t memoria (ns)
+        <input id="t_mem" type="number" min="0" step="any" value="100">
+      </label>
+      <label>t fallo de página (ns)
+        <input id="t_fallo" type="number" min="0" step="any" value="1000">
+      </label>
+    </div>
+    <label class="ejemplos">Ejemplos para clase
+      <select id="t_ejemplo"><option value="">Cargar ejemplo…</option></select>
+    </label>
+    <div id="t_conclusion" class="explicacion" hidden></div>
+    <p id="t_error" class="error-t" role="alert" style="color:var(--error);font-weight:600;margin:0;min-height:1.5em"></p>
+    <p class="nota">Paginación por demanda: la memoria arranca vacía y cada página entra la primera vez que se pide, según el algoritmo de reemplazo. Primero se consulta la TLB; si falla, la tabla de páginas (un acceso a memoria más). Si una página sale de memoria, su entrada en la TLB se invalida.</p>
+  </section>
+
+  <section id="t_salida" hidden>
+    <h2>Traducción paso a paso</h2>
+    <div class="indicadores" id="t_indicadores"></div>
+    <div class="controles">
+      <button id="t_inicio" title="Primer acceso">⏮</button>
+      <button id="t_atras" title="Acceso anterior (←)">◀</button>
+      <button id="t_play" title="Reproducir">▶</button>
+      <button id="t_adelante" title="Acceso siguiente (→)">▶▏</button>
+      <button id="t_fin" title="Último acceso">⏭</button>
+      <input type="range" id="t_paso" min="0" value="0">
+      <span id="t_pasoTexto" style="font-family:var(--mono)"></span>
+    </div>
+    <div class="explicacion" id="t_explicacion"></div>
+    <div class="estado">
+      <div class="caja"><h3>TLB</h3><table id="t_tlbTabla"></table></div>
+      <div class="caja"><h3>Marcos (memoria)</h3><table id="t_marcosTabla"></table></div>
+    </div>
+    <div class="tabla-caja"><table class="accesos" id="t_tabla"></table></div>
+    <p class="nota"><span class="bits-p">azul</span>: bits del número de página · <span class="bits-d">naranja</span>: bits del desplazamiento, que pasan tal cual a la dirección física. Hacé clic en una fila para ir a ese acceso.</p>
+  </section>
+
+  <section id="t_seccionTae" hidden>
+    <h2>Tiempo de acceso efectivo (TAE)</h2>
+    <pre class="cuenta" id="t_tae"></pre>
+  </section>
+ </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -513,6 +624,234 @@ function recuperar() {
   } catch (e) { /* sin almacenamiento */ }
 }
 
+
+// ---------- Pestañas ----------
+
+function mostrarVista(cual) {
+  const traduccion = cual === "traduccion";
+  $("vistaReemplazo").hidden = traduccion;
+  $("vistaTraduccion").hidden = !traduccion;
+  $("pestanaReemplazo").setAttribute("aria-selected", String(!traduccion));
+  $("pestanaTraduccion").setAttribute("aria-selected", String(traduccion));
+  try { localStorage.setItem("vmsim-vista", cual); } catch (e) { /* sin almacenamiento */ }
+  if (traduccion && !traduccionResultado) traducir();
+}
+
+// ---------- Traducción de direcciones (etapa 2) ----------
+
+const T_CAMPOS = { direcciones: "t_direcciones", tamanio_pagina: "t_tamanio", marcos: "t_marcos", algoritmo: "t_algoritmo",
+  entradas_tlb: "t_entradas", reemplazo_tlb: "t_reemplazo", t_tlb: "t_tlb", t_mem: "t_mem", t_fallo: "t_fallo" };
+let traduccionResultado = null;
+let tActual = 0;
+let tReproduciendo = null;
+let tEjemplos = [];
+
+function datosTraduccion() {
+  const d = {};
+  Object.entries(T_CAMPOS).forEach(([clave, id]) => { d[clave] = $(id).value; });
+  return d;
+}
+
+function numero(n) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+}
+
+async function traducir() {
+  detenerT();
+  try { localStorage.setItem("vmsim-traduccion", JSON.stringify(datosTraduccion())); } catch (e) { /* sin almacenamiento */ }
+  const r = await pedir("api/traducir", datosTraduccion());
+  if (r.error) {
+    $("t_error").textContent = r.error;
+    return;
+  }
+  $("t_error").textContent = "";
+  traduccionResultado = r;
+  $("t_salida").hidden = false;
+  $("t_seccionTae").hidden = false;
+  $("t_paso").max = r.accesos.length - 1;
+  dibujarIndicadoresT();
+  dibujarTae();
+  irAT(0);
+}
+
+let tTemporizador = null;
+function traducirPronto() {
+  clearTimeout(tTemporizador);
+  tTemporizador = setTimeout(traducir, 350);
+}
+
+function bitsPartidos(valor, bitsPagina, bitsDesp) {
+  const binario = valor.toString(2).padStart(bitsPagina + bitsDesp, "0");
+  const corte = binario.length - bitsDesp;
+  return `<span class="bits-p">${binario.slice(0, corte)}</span><span class="bits-d">${binario.slice(corte)}</span>`;
+}
+
+function bitsDePagina() {
+  const r = traduccionResultado;
+  const mayor = Math.max(1, ...r.accesos.map((a) => a.pagina), ...r.accesos.map((a) => a.marco));
+  return mayor.toString(2).length;
+}
+
+function dibujarTablaT() {
+  const r = traduccionResultado;
+  const bp = bitsDePagina();
+  const bd = r.bits_desplazamiento;
+  let html = "<thead><tr><th>#</th><th>Dirección</th><th>Binario (página | desplazamiento)</th><th>Pág.</th><th>Desp.</th>" +
+    "<th>TLB</th><th>Página</th><th>Marco</th><th>Física</th><th>Binario físico</th><th>Tiempo</th><th>Notas</th></tr></thead><tbody>";
+  r.accesos.forEach((a, j) => {
+    const clase = j > tActual ? "futuro" : j === tActual ? "actual" : "";
+    const notas = [];
+    if (a.victima !== null) notas.push(`sale la ${a.victima} de memoria${a.a_disco ? " (↓ disco)" : ""}`);
+    if (a.invalidada) notas.push(`se invalida ${a.victima} en la TLB`);
+    if (a.sale_tlb !== null) notas.push(`sale ${a.sale_tlb} de la TLB`);
+    html += `<tr class="${clase}" data-acceso="${j}">
+      <td>${j + 1}</td>
+      <td>${a.direccion}${a.escritura ? "w" : ""} <span class="notas">0x${a.direccion.toString(16).toUpperCase()}</span></td>
+      <td>${bitsPartidos(a.direccion, bp, bd)}</td>
+      <td>${a.pagina}</td><td>${a.desplazamiento}</td>
+      <td>${a.acierto_tlb ? '<span class="si">acierto</span>' : '<span class="no">fallo</span>'}</td>
+      <td>${a.fallo_pagina ? '<span class="no">FALLO</span>' : "en memoria"}</td>
+      <td>${a.marco}</td><td>${a.fisica}</td>
+      <td>${bitsPartidos(a.fisica, bp, bd)}</td>
+      <td>${numero(a.tiempo)} ns</td>
+      <td class="notas">${notas.join("; ")}</td></tr>`;
+  });
+  $("t_tabla").innerHTML = html + "</tbody>";
+  $("t_tabla").querySelectorAll("tr[data-acceso]").forEach((tr) => tr.addEventListener("click", () => { detenerT(); irAT(Number(tr.dataset.acceso)); }));
+}
+
+function dibujarEstadoT() {
+  const r = traduccionResultado;
+  const a = r.accesos[tActual];
+  $("t_tlbTabla").innerHTML = "<tr><th>Entrada</th><th>Página</th><th>Marco</th></tr>" + a.tlb.map((e, i) => {
+    if (e === null) return `<tr><th>${i}</th><td class="vacio">–</td><td class="vacio">–</td></tr>`;
+    const nueva = !a.acierto_tlb && e[0] === a.pagina ? "nuevo" : "";
+    return `<tr><th>${i}</th><td class="${nueva}">${e[0]}</td><td class="${nueva}">${e[1]}</td></tr>`;
+  }).join("");
+  $("t_marcosTabla").innerHTML = "<tr><th>Marco</th><th>Página</th></tr>" + a.marcos.map((p, i) => {
+    if (p === null) return `<tr><th>${i}</th><td class="vacio">–</td></tr>`;
+    return `<tr><th>${i}</th><td class="${a.fallo_pagina && p === a.pagina ? "nuevo" : ""}">${p}</td></tr>`;
+  }).join("");
+}
+
+function dibujarExplicacionT() {
+  const r = traduccionResultado;
+  const a = r.accesos[tActual];
+  const bp = bitsDePagina();
+  const t = (n) => `${numero(n)}`;
+  const lineas = [];
+  lineas.push(`La dirección ${a.direccion} en binario es ${bitsPartidos(a.direccion, bp, r.bits_desplazamiento)}: ` +
+    `los ${r.bits_desplazamiento} bits de abajo son el desplazamiento (${a.desplazamiento}) y el resto, la página (${a.pagina}). ` +
+    `Es lo mismo que ${a.direccion} / ${r.tamanio_pagina} = ${a.pagina}, resto ${a.desplazamiento}.`);
+  if (a.acierto_tlb) {
+    lineas.push(`La TLB tiene la traducción ${a.pagina} → marco ${a.marco}: <b>acierto</b>. ` +
+      `Tiempo = t TLB + t memoria (dato) = ${t(r.t_tlb)} + ${t(r.t_mem)} = <b>${t(a.tiempo)} ns</b>.`);
+  } else if (!a.fallo_pagina) {
+    lineas.push(`La TLB no tiene la página ${a.pagina}: <b>fallo de TLB</b>. Se lee la tabla de páginas (un acceso a memoria) ` +
+      `y dice que la página está en el marco ${a.marco}. Tiempo = ${t(r.t_tlb)} + ${t(r.t_mem)} (tabla) + ${t(r.t_mem)} (dato) = <b>${t(a.tiempo)} ns</b>.`);
+  } else {
+    let carga = `${escapar(r.nombre)} la carga en el marco ${a.marco}`;
+    if (a.victima !== null) carga += ` y saca la ${a.victima}${a.a_disco ? ", que estaba modificada: se escribe en disco" : ""}`;
+    else carga += " (había un marco libre)";
+    lineas.push(`La TLB no tiene la página ${a.pagina} y la tabla de páginas dice que no está en memoria: <b>fallo de página</b>. ${carga}. ` +
+      `Tiempo = ${t(r.t_tlb)} + ${t(r.t_mem)} (tabla) + ${t(r.t_fallo)} (fallo) + ${t(r.t_mem)} (dato) = <b>${t(a.tiempo)} ns</b>.`);
+  }
+  if (a.invalidada) lineas.push(`La página ${a.victima} salió de memoria: su entrada en la TLB <b>se invalida</b> (si no, la TLB mandaría a leer el marco ${a.marco}, que ahora tiene la página ${a.pagina}).`);
+  if (!a.acierto_tlb) {
+    lineas.push(`Se agrega ${a.pagina} → ${a.marco} a la TLB` +
+      (a.sale_tlb !== null ? `; como estaba llena, sale la ${a.sale_tlb} (${r.reemplazo_tlb}).` : "."));
+  }
+  lineas.push(`Dirección física = marco × tamaño + desplazamiento = ${a.marco} × ${r.tamanio_pagina} + ${a.desplazamiento} = <b>${a.fisica}</b> ` +
+    `(${bitsPartidos(a.fisica, bp, r.bits_desplazamiento)}: el desplazamiento no cambia).`);
+  const tipo = a.escritura ? "escritura" : "lectura";
+  $("t_explicacion").innerHTML = `<b class="titulo">Acceso ${tActual + 1}: dirección ${a.direccion} (${tipo})</b>` +
+    lineas.map((l) => `<span>${l}</span>`).join("");
+}
+
+function dibujarIndicadoresT() {
+  const r = traduccionResultado;
+  const n = r.accesos.length;
+  const tarjeta = (valor, texto) => `<div class="indicador"><b>${valor}</b><span>${texto}</span></div>`;
+  $("t_indicadores").innerHTML =
+    tarjeta(`${r.aciertos_tlb} / ${n}`, `aciertos en la TLB (${(r.tasa_aciertos * 100).toFixed(1)} %)`) +
+    tarjeta(r.fallos_pagina, "fallos de página") +
+    tarjeta(`${numero(r.tae_simulado)} ns`, "TAE simulado") +
+    tarjeta(`${numero(r.tae_formula)} ns`, "TAE con la fórmula");
+}
+
+function dibujarTae() {
+  const r = traduccionResultado;
+  const n = r.accesos.length;
+  const h = r.tasa_aciertos;
+  const tiempos = r.accesos.map((a) => numero(a.tiempo));
+  const suma = r.accesos.reduce((s, a) => s + a.tiempo, 0);
+  $("t_tae").textContent =
+    `Fórmula de la práctica (h = tasa de aciertos en la TLB = ${r.aciertos_tlb} / ${n} = ${numero(h)}):\n` +
+    `  TAE = h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem)\n` +
+    `      = ${numero(h)} × (${numero(r.t_tlb)} + ${numero(r.t_mem)}) + ${numero(1 - h)} × (${numero(r.t_tlb)} + 2 × ${numero(r.t_mem)})\n` +
+    `      = ${numero(r.tae_formula)} ns\n\n` +
+    `Simulado (promedio de los tiempos de cada acceso, con los fallos de página):\n` +
+    `  TAE = (${tiempos.join(" + ")}) / ${n} = ${numero(suma)} / ${n} = ${numero(r.tae_simulado)} ns\n\n` +
+    (r.fallos_pagina
+      ? `La diferencia viene de los ${r.fallos_pagina} fallos de página (${numero(r.t_fallo)} ns cada uno): la fórmula no los cuenta.`
+      : "Sin fallos de página, los dos dan lo mismo.");
+}
+
+function irAT(j) {
+  if (!traduccionResultado) return;
+  const n = traduccionResultado.accesos.length;
+  tActual = Math.max(0, Math.min(j, n - 1));
+  $("t_paso").value = tActual;
+  $("t_pasoTexto").textContent = `Acceso ${tActual + 1} / ${n}`;
+  $("t_atras").disabled = $("t_inicio").disabled = tActual === 0;
+  $("t_adelante").disabled = $("t_fin").disabled = tActual === n - 1;
+  dibujarTablaT();
+  dibujarEstadoT();
+  dibujarExplicacionT();
+}
+
+function detenerT() {
+  clearInterval(tReproduciendo);
+  tReproduciendo = null;
+  $("t_play").textContent = "▶";
+}
+
+function reproducirT() {
+  if (tReproduciendo) return detenerT();
+  if (tActual === traduccionResultado.accesos.length - 1) irAT(0);
+  $("t_play").textContent = "⏸";
+  tReproduciendo = setInterval(() => {
+    if (tActual >= traduccionResultado.accesos.length - 1) return detenerT();
+    irAT(tActual + 1);
+  }, 1200);
+}
+
+async function traerEjemplosT() {
+  try {
+    tEjemplos = await (await fetch("api/ejemplos-traduccion")).json();
+  } catch (error) {
+    return;
+  }
+  $("t_ejemplo").innerHTML = '<option value="">Cargar ejemplo…</option>' +
+    tEjemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
+}
+
+function cargarEjemploT(indice) {
+  const ejemplo = tEjemplos[indice];
+  if (!ejemplo) return;
+  Object.entries(T_CAMPOS).forEach(([clave, id]) => { if (ejemplo.datos[clave] !== undefined) $(id).value = ejemplo.datos[clave]; });
+  $("t_conclusion").innerHTML = `<b class="titulo">${escapar(ejemplo.nombre)}</b><span>${escapar(ejemplo.conclusion)}</span>`;
+  $("t_conclusion").hidden = false;
+  traducir();
+}
+
+function recuperarT() {
+  try {
+    const d = JSON.parse(localStorage.getItem("vmsim-traduccion") || "null");
+    if (d) Object.entries(T_CAMPOS).forEach(([clave, id]) => { if (d[clave] !== undefined) $(id).value = d[clave]; });
+  } catch (e) { /* sin almacenamiento */ }
+}
+
 // ---------- Conexiones ----------
 
 $("simular").addEventListener("click", simular);
@@ -524,13 +863,31 @@ $("adelante").addEventListener("click", () => { detener(); irA(actual + 1); });
 $("fin").addEventListener("click", () => { detener(); irA(resultado.pasos.length - 1); });
 $("play").addEventListener("click", reproducir);
 document.addEventListener("keydown", (e) => {
-  if (!resultado || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-  if (e.key === "ArrowLeft") { detener(); irA(actual - 1); }
-  if (e.key === "ArrowRight") { detener(); irA(actual + 1); }
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const delta = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+  if (!delta) return;
+  if (!$("vistaTraduccion").hidden) {
+    if (traduccionResultado) { detenerT(); irAT(tActual + delta); }
+  } else if (resultado) {
+    detener(); irA(actual + delta);
+  }
 });
+$("pestanaReemplazo").addEventListener("click", () => mostrarVista("reemplazo"));
+$("pestanaTraduccion").addEventListener("click", () => mostrarVista("traduccion"));
+Object.values(T_CAMPOS).forEach((id) => $(id).addEventListener("input", () => { $("t_conclusion").hidden = true; traducirPronto(); }));
+$("t_paso").addEventListener("input", (e) => { detenerT(); irAT(Number(e.target.value)); });
+$("t_inicio").addEventListener("click", () => { detenerT(); irAT(0); });
+$("t_atras").addEventListener("click", () => { detenerT(); irAT(tActual - 1); });
+$("t_adelante").addEventListener("click", () => { detenerT(); irAT(tActual + 1); });
+$("t_fin").addEventListener("click", () => { detenerT(); irAT(traduccionResultado.accesos.length - 1); });
+$("t_play").addEventListener("click", reproducirT);
+$("t_ejemplo").addEventListener("change", (e) => { cargarEjemploT(e.target.value); e.target.value = ""; });
 recuperar();
+recuperarT();
 traerEjemplos();
+traerEjemplosT();
 simular();
+try { if (localStorage.getItem("vmsim-vista") === "traduccion") mostrarVista("traduccion"); } catch (e) { /* sin almacenamiento */ }
 </script>
 </body>
 </html>
