@@ -37,7 +37,7 @@ def simular(datos):
         "tp": disco["tp"],
         "peticiones": [{"numero": p.numero, "pista": p.pista} for p in disco["peticiones"]],
         "sublistas": [[p.numero for p in s] for s in recorrido.sublistas],
-        "pasos": [_paso_a_dict(p) for p in recorrido.pasos],
+        "pasos": _pasos_con_contexto(recorrido, disco["peticiones"], sentido),
         "distancia_total": recorrido.distancia_total,
         "tiempos": _tiempos_a_dict(tiempos),
     }
@@ -193,6 +193,23 @@ def _tiempos(recorrido, disco):
 
 
 # ---------- Conversión a JSON ----------
+
+def _pasos_con_contexto(recorrido, peticiones, sentido):
+    """Cada paso con lo que había antes de moverse: las peticiones pendientes y el sentido del brazo."""
+    pendientes = [p.numero for p in peticiones]
+    pasos = []
+    for paso in recorrido.pasos:
+        pasos.append({
+            **_paso_a_dict(paso),
+            "pendientes": list(pendientes),
+            "sentido": sentido.name if sentido else None,
+        })
+        if paso.tipo == TipoPaso.ATENCION:
+            pendientes.remove(paso.peticion.numero)
+        if sentido and paso.tipo != TipoPaso.RETORNO and paso.distancia > 0:
+            sentido = Sentido.CRECIENTE if paso.hasta > paso.desde else Sentido.DECRECIENTE
+    return pasos
+
 
 def _paso_a_dict(paso):
     return {

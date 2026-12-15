@@ -3,239 +3,363 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>discosim · Planificación de disco</title>
+<title>Planificación de disco · Simuladores de SO</title>
 <style>
 :root {
-  --bg: #f3f5f8; --panel: #ffffff; --sunk: #e8ecf1; --line: #cfd6df;
-  --fg: #19222c; --muted: #5b6876; --accent: #b85f00; --error: #b3372f; --ok: #2e7d4f;
-  --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --fondo: #f3f5f8; --superficie: #ffffff; --hundido: #eaeef3; --linea: #d9dfe6;
+  --tinta: #15202b; --suave: #5e6b78; --acento: #1f6feb; --error: #b42318;
+  --so: #8a96a3; --libre: #e3e8ee;
+  --radio: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12171d; --panel: #1a2129; --sunk: #232c36; --line: #34414e;
-    --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; --error: #ef7a70; --ok: #5cc28a;
+    --fondo: #0f1720; --superficie: #17212b; --hundido: #1e2a36; --linea: #2a3642;
+    --tinta: #e6edf3; --suave: #93a1af; --acento: #5aa2ff; --error: #ff8a80;
+    --so: #66727f; --libre: #222e3a;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg);
-       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 24px; }
-header h1 { margin: 0; font-size: 1.4rem; }
-header p { margin: 2px 0 0; color: var(--muted); }
-header a { color: var(--muted); font-size: .85rem; }
-main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 20px; }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
-h2 { margin: 0; font-size: 1.05rem; }
-h3 { margin: 0; font-size: .95rem; }
-.nota { color: var(--muted); font-size: .85rem; margin: 0; }
-label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
-textarea, input, select {
-  font: inherit; font-family: var(--mono); font-size: .9rem; color: var(--fg);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
-}
-textarea { min-height: 70px; resize: vertical; }
-input:disabled, select:disabled { opacity: .45; }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
-         background: var(--bg); color: var(--fg); cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button.principal { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 700; }
-#error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
-
-.cadenas { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.cadena { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
-.cadena.elegida { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.cadena header { all: unset; display: flex; justify-content: space-between; align-items: center; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; font-family: var(--mono); font-size: .75rem; }
-.chips span { background: var(--sunk); border-radius: 4px; padding: 1px 6px; }
-.chips span b { color: var(--muted); font-weight: 400; }
 [hidden] { display: none !important; }
-input:not([type="radio"]):not([type="checkbox"]), select { width: 100%; min-width: 0; box-sizing: border-box; }
-.grupos { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: stretch; }
-@media (max-width: 980px) { .grupos { grid-template-columns: minmax(0, 1fr); } }
-.grupo input, .grupo select, .barra-acciones select { height: 38px; }
-.grupo { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; min-width: 0; display: grid; gap: 8px; }
-.grupo legend { padding: 0 6px; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; align-content: start; }
-.campos .ancho { grid-column: 1 / -1; }
-.campos label { grid-template-rows: 1fr auto; }
-.campos label span { align-self: end; }
-.campos.disco { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-.campos.cabezas { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.campos label span b { color: var(--fg); }
-.barra-acciones { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.barra-acciones .ejemplos { flex: 1 1 280px; max-width: 460px; }
-.barra-acciones .archivo { display: flex; gap: 8px; margin-left: auto; }
-.boton-archivo { display: inline-flex; cursor: pointer; }
-.boton-archivo span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
-.boton-archivo span:hover { border-color: var(--accent); }
-#simular { padding: 8px 22px; }
+body { margin: 0; background: var(--fondo); color: var(--tinta);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--linea); background: var(--superficie); border-radius: 8px; padding: 7px 14px; }
+button:hover { border-color: var(--acento); }
+button:disabled { opacity: .35; cursor: default; border-color: var(--linea); }
+button.principal { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+input, select { background: var(--superficie); border: 1px solid var(--linea); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+input[type="number"] { width: 4.5em; }
 
-.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
-table.datos { border-collapse: collapse; width: 100%; font-size: .88rem; }
-table.datos th, table.datos td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
-table.datos th { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; }
-table.datos td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-table.datos td.izq, table.datos th.izq { text-align: left; }
-table.datos tr.sin-atencion td { color: var(--muted); font-style: italic; }
-table.datos tr.actual td { background: var(--sunk); color: var(--accent); font-weight: 600; }
-table.datos tr.futuro { opacity: .25; }
-.tabla-caja { max-height: 420px; overflow-y: auto; }
-.cuenta { font-family: var(--mono); font-size: .9rem; background: var(--sunk); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
-.cuenta b { color: var(--accent); }
+/* ---------- Cabecera ---------- */
+header { background: var(--superficie); border-bottom: 1px solid var(--linea); }
+.barra-superior { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.barra-superior a { color: var(--suave); text-decoration: none; font-size: .9rem; }
+.barra-superior a:hover { color: var(--acento); }
+h1 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -.01em; flex: 1 1 auto; }
+.politica { display: flex; align-items: center; gap: 8px; color: var(--suave); }
+.politica select { font-weight: 600; color: var(--tinta); }
+.resumen { max-width: 1240px; margin: 0 auto; padding: 0 24px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--suave); font-size: .92rem; }
+.resumen .fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.resumen .ficha-dato { display: inline-flex; align-items: center; gap: 6px; background: var(--hundido); border-radius: 999px; padding: 2px 10px 2px 4px; color: var(--tinta); }
+.punto { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: .7rem; font-weight: 700; }
+#error { color: var(--error); font-weight: 600; max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 
-.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-#paso { flex: 1 1 200px; }
-#pasoTexto { font-family: var(--mono); min-width: 12ch; }
-.grafico { overflow-x: auto; background: var(--sunk); border-radius: 8px; padding: 8px; }
-#grafico { display: block; width: 100%; min-width: 520px; height: auto; }
-#grafico text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
-#grafico text.pista { fill: var(--fg); }
-#grafico .eje { stroke: var(--line); }
-#grafico .guia { stroke: var(--line); stroke-dasharray: 2 4; }
-#grafico .futuro { opacity: .12; }
+/* ---------- Editor (se abre con "Editar datos") ---------- */
+.editor { max-width: 1240px; margin: 0 auto; padding: 4px 24px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+@media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
+.editor h2 { font-size: 1rem; margin: 0 0 8px; }
+.editor table { border-collapse: collapse; width: 100%; }
+.editor th { text-align: left; font-weight: 500; color: var(--suave); font-size: .85rem; padding: 4px 6px; }
+.editor td { padding: 6px; border-top: 1px solid var(--linea); vertical-align: top; }
+.editor input.nombre { width: 4em; font-weight: 600; }
+.rafagas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rafaga { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: var(--suave); }
+.rafaga input { width: 3.6em; }
+.rafaga.es { border-left: 2px dotted var(--linea); padding-left: 6px; }
+button.chico { padding: 3px 9px; font-size: .85rem; }
+.pestanitas { display: flex; gap: 4px; margin-bottom: 8px; }
+.pestanitas button[aria-selected="true"] { border-color: var(--acento); color: var(--acento); font-weight: 600; }
+textarea { width: 100%; min-height: 130px; font: .9rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--tinta);
+           background: var(--superficie); border: 1px solid var(--linea); border-radius: 8px; padding: 8px; }
+.tiempos { display: grid; gap: 12px; align-content: start; }
+.tiempos label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
+.tiempos label small { grid-column: 1 / -1; color: var(--suave); font-size: .8rem; }
+.nota { color: var(--suave); font-size: .85rem; margin: 6px 0 0; }
 
-.barra { display: grid; grid-template-columns: 9em minmax(0, 1fr) 17em; gap: 10px; align-items: center; font-size: .85rem; }
-.barra .pista { height: 14px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
-.barra .pista i { display: block; height: 100%; background: var(--muted); }
-.barra.elegida { font-weight: 700; }
-.barra.elegida .pista i { background: var(--accent); }
-.barra span:last-child { font-family: var(--mono); }
+/* ---------- Pestañas principales ---------- */
+nav.vistas { max-width: 1240px; margin: 18px auto 0; padding: 0 24px; display: flex; gap: 4px; }
+nav.vistas button { border: none; background: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--suave); font-weight: 550; }
+nav.vistas button[aria-selected="true"] { color: var(--tinta); border-bottom-color: var(--acento); }
+main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 40px; }
+.panel { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
+
+/* ---------- Simulación: escenario + explicación ---------- */
+.simulacion { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; }
+@media (max-width: 900px) { .simulacion { grid-template-columns: 1fr; } }
+.escenario { padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.par .zona { grid-template-columns: 6.5em minmax(0, 1fr); }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } .zona { grid-template-columns: 1fr; } }
+.zona { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); align-items: center; gap: 12px; }
+.zona > span { color: var(--suave); font-size: .92rem; }
+.zona > span b { display: block; color: var(--tinta); font-weight: 600; font-size: 1rem; }
+.lugar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 50px; padding: 5px 8px; border-radius: 12px; background: var(--hundido); }
+.lugar:empty::after { content: attr(data-vacio); color: var(--suave); font-size: .88rem; }
+.cpu .lugar { background: transparent; border: 2px solid var(--tinta); min-height: 66px; padding: 8px 12px; }
+.cola .lugar { position: relative; }
+.ficha { display: inline-grid; grid-template-columns: auto auto; align-items: center; gap: 0 8px; padding: 6px 12px 6px 6px; border-radius: 10px;
+         background: var(--superficie); border: 1px solid var(--linea); box-shadow: 0 1px 0 var(--linea); will-change: transform; }
+.ficha .inicial { grid-row: span 2; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 1.05rem; }
+.ficha .que { font-size: .78rem; color: var(--suave); line-height: 1.2; }
+.ficha .cuanto { font-size: .9rem; font-weight: 600; line-height: 1.2; }
+.cpu .ficha { padding: 8px 16px 8px 8px; }
+.cpu .ficha .inicial { width: 44px; height: 44px; font-size: 1.3rem; }
+.ficha.so { border-style: dashed; }
+.ficha.so .inicial { background: var(--so); }
+.orden { font-size: .78rem; color: var(--suave); margin-left: auto; }
+
+.explicacion { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.reloj { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--suave); font-size: .9rem; }
+.reloj b { font-size: 1.9rem; color: var(--tinta); font-weight: 650; letter-spacing: -.02em; }
+.explicacion h2 { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+.explicacion p { margin: 0; }
+.explicacion ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.porque { background: var(--hundido); border-radius: 8px; padding: 10px 12px; }
+.porque strong { display: block; margin-bottom: 2px; }
+.navegacion { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.navegacion .principal { flex: 1 1 auto; }
+
+/* ---------- Gantt ---------- */
+.gantt-panel { margin-top: 16px; padding: 16px 20px 14px; }
+.gantt-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.gantt-cabeza h2 { margin: 0; font-size: 1rem; flex: 1 1 auto; }
+.gantt-caja { overflow-x: auto; padding-bottom: 4px; }
+table.gantt { border-collapse: separate; border-spacing: 2px; }
+table.gantt th { font-weight: 500; color: var(--suave); font-size: .78rem; padding: 0 6px 0 0; text-align: right; white-space: nowrap; }
+table.gantt thead th { text-align: center; padding: 0; cursor: pointer; }
+table.gantt td { width: 26px; min-width: 26px; height: 26px; border-radius: 4px; background: transparent; cursor: pointer;
+                 font-size: .62rem; font-weight: 700; color: #fff; text-align: center; transition: opacity .25s; }
+table.gantt td.libre { background: var(--libre); }
+table.gantt td.so { background: var(--so); }
+table.gantt td.bloqueado { background: repeating-linear-gradient(135deg, var(--so) 0 2px, transparent 2px 6px); }
+table.gantt .futuro { opacity: .12; }
+table.gantt .ahora { box-shadow: 0 0 0 2px var(--tinta); }
+table.gantt thead th.ahora { box-shadow: none; color: var(--tinta); font-weight: 700; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--suave); font-size: .82rem; margin-top: 8px; }
+.leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
+
+/* ---------- Resultados y comparación ---------- */
+.resultados { display: grid; gap: 16px; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tarjeta { padding: 14px 16px; display: grid; gap: 6px; }
+.tarjeta h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.tarjeta dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: .92rem; }
+.tarjeta dt { color: var(--suave); }
+.tarjeta dd { margin: 0; font-weight: 600; text-align: right; }
+.tanda { padding: 16px 20px; display: grid; gap: 14px; }
+.grandes { display: flex; flex-wrap: wrap; gap: 28px; }
+.grandes div { display: grid; }
+.grandes b { font-size: 1.8rem; font-weight: 650; letter-spacing: -.02em; }
+.grandes span { color: var(--suave); font-size: .88rem; }
+.uso { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--libre); }
+.uso span { display: block; height: 100%; }
+.eventos-panel { padding: 0 20px; }
+.eventos-panel summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+.eventos-panel ol { margin: 0 0 16px; padding-left: 0; list-style: none; display: grid; gap: 2px; max-height: 360px; overflow: auto; }
+.eventos-panel li { display: grid; grid-template-columns: 4em 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid var(--linea); font-size: .9rem; }
+.eventos-panel li span:first-child { color: var(--suave); }
+.comparar { padding: 20px; display: grid; gap: 14px; }
+.comparar h2 { margin: 0; font-size: 1.05rem; }
+.fila-comp { display: grid; grid-template-columns: 15em minmax(0, 1fr) 9em; align-items: center; gap: 14px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.fila-comp:hover { background: var(--hundido); }
+.fila-comp.elegida { background: var(--hundido); font-weight: 600; }
+.fila-comp .pista { height: 14px; border-radius: 7px; background: var(--libre); overflow: hidden; }
+.fila-comp .pista i { display: block; height: 100%; background: var(--so); border-radius: 7px; transition: width .4s; }
+.fila-comp.elegida .pista i { background: var(--acento); }
+.fila-comp .valor { text-align: right; }
+.fila-comp .mejor { color: var(--acento); font-size: .85rem; margin-left: 6px; }
+@media (max-width: 640px) { .fila-comp { grid-template-columns: 1fr; gap: 4px; } .fila-comp .valor { text-align: left; } }
+
+/* ---------- Propio de disco ---------- */
+.regla-zona { display: grid; gap: 6px; }
+.regla-zona > span { color: var(--suave); font-size: .92rem; }
+.regla-zona > span b { color: var(--tinta); font-weight: 600; font-size: 1rem; margin-right: 6px; }
+.regla { position: relative; height: 150px; margin: 0 14px; }
+.regla .eje { position: absolute; left: 0; right: 0; top: 92px; height: 4px; border-radius: 2px; background: var(--linea); }
+.regla .marca-eje { position: absolute; top: 100px; transform: translateX(-50%); font-size: .75rem; color: var(--suave); }
+.regla .marca-eje::before { content: ""; position: absolute; left: 50%; top: -8px; width: 1px; height: 6px; background: var(--suave); }
+.peticion { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; gap: 0; font-size: .78rem; line-height: 1.15; }
+.peticion .rotulo { white-space: nowrap; font-weight: 600; }
+.peticion .rotulo small { font-weight: 400; color: var(--suave); }
+.peticion .palo { width: 2px; background: currentColor; opacity: .5; }
+.peticion .punto-p { width: 14px; height: 14px; border-radius: 50%; background: currentColor; border: 2px solid var(--superficie); }
+.peticion.atendida { opacity: .35; }
+.peticion.atendida .punto-p { background: var(--superficie); border-color: currentColor; }
+.peticion.ahora .punto-p { box-shadow: 0 0 0 4px var(--tinta); }
+.cabeza { position: absolute; top: 74px; width: 0; transition: left .6s cubic-bezier(.2,.7,.2,1); }
+.cabeza i { position: absolute; left: -11px; top: 0; width: 22px; height: 40px; border-radius: 4px 4px 11px 11px; background: var(--tinta); opacity: .85; }
+.cabeza span { position: absolute; left: 0; top: 44px; transform: translateX(-50%); white-space: nowrap; font-size: .8rem; font-weight: 700; background: var(--tinta); color: var(--superficie); border-radius: 6px; padding: 1px 7px; }
+.tramo { position: absolute; top: 132px; height: 6px; border-radius: 3px; background: var(--acento); opacity: .75; }
+.tramo.salto { background: repeating-linear-gradient(90deg, var(--suave) 0 8px, transparent 8px 13px); opacity: 1; }
+.tramo.extremo { background: repeating-linear-gradient(90deg, var(--suave) 0 3px, transparent 3px 6px); opacity: 1; }
+.chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 8px; background: var(--superficie); border: 1px solid var(--linea); font-size: .9rem; border-left-width: 4px; }
+.chip small { color: var(--suave); }
+.chip.siguiente { border-color: var(--tinta); font-weight: 600; }
+.cadenas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .cadenas { grid-template-columns: 1fr; } }
+.cadena { display: grid; gap: 4px; }
+.cadena label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.cadena textarea { min-height: 70px; }
+.archivo { display: flex; gap: 8px; margin-top: 10px; }
+.boton-archivo { display: inline-block; border: 1px solid var(--linea); border-radius: 8px; padding: 3px 9px; font-size: .85rem; cursor: pointer; background: var(--superficie); }
+.boton-archivo:hover { border-color: var(--acento); }
+#ejemplo { max-width: 13em; }
+.ejemplo { max-width: 1240px; margin: 0 auto; padding: 0 24px 14px; }
+.ejemplo div { position: relative; background: var(--hundido); border-radius: 10px; padding: 12px 48px 12px 16px; display: grid; gap: 4px; }
+.ejemplo button { position: absolute; top: 8px; right: 8px; }
+.porque ol, .porque ul { margin: 4px 0 0; padding-left: 18px; }
+svg#grafico text { fill: var(--suave); font-size: 11px; }
+svg#grafico text.pista { fill: var(--tinta); }
+svg#grafico .guia { stroke: var(--linea); }
+svg#grafico g[data-paso] { cursor: pointer; transition: opacity .25s; }
+svg#grafico g.futuro { opacity: .12; }
+svg#grafico g.actual line { stroke-width: 4; }
+.cuenta { display: grid; gap: 6px; font-size: .95rem; }
+.cuenta b { font-weight: 650; }
+table.orden { border-collapse: collapse; font-size: .92rem; width: 100%; }
+.comparar .fila-comp { grid-template-columns: 11em minmax(0, 1fr) 15em; }
+@media (max-width: 640px) { .comparar .fila-comp { grid-template-columns: 1fr; } }
+table.orden th { text-align: right; font-weight: 500; color: var(--suave); padding: 4px 10px; }
+table.orden td { text-align: right; padding: 4px 10px; border-top: 1px solid var(--linea); }
+table.orden td.izq, table.orden th.izq { text-align: left; }
+table.orden tr.sin-atencion td { color: var(--suave); font-style: italic; }
+table.orden tfoot td { font-weight: 650; }
+.dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 900px) { .dos-columnas { grid-template-columns: 1fr; } }
+.dos-columnas > section { padding: 16px 20px; }
+.dos-columnas h2 { margin: 0 0 10px; font-size: 1rem; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <a href="../">← Simuladores</a>
-  <h1>discosim</h1>
-  <p>Planificación de peticiones a un disco magnético · tiempo de acceso taT = st + rr + tt</p>
+  <div class="barra-superior">
+    <a href="../">← Simuladores</a>
+    <h1>Planificación de disco</h1>
+    <select id="ejemplo" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
+    <label class="politica">Algoritmo
+      <select id="algoritmo">
+        <option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="SSTF">SSTF</option>
+        <option value="SCAN">SCAN</option><option value="CSCAN">C-SCAN</option><option value="LOOK">LOOK</option>
+        <option value="CLOOK">C-LOOK</option><option value="NSTEP">N-STEP-SCAN</option><option value="FSCAN">F-SCAN</option>
+      </select>
+    </label>
+    <label class="politica" id="campoN">N <input id="n" type="number" min="1"></label>
+    <label class="politica" id="campoK">k <input id="k" type="number" min="1"></label>
+    <label class="politica" id="campoSentido">Sentido
+      <select id="sc"><option value="C">creciente (sube)</option><option value="D">decreciente (baja)</option></select>
+    </label>
+  </div>
+  <div class="resumen">
+    <div class="fichas" id="resumenCadena"></div>
+    <span id="resumenDisco"></span>
+    <button class="chico" id="editar" aria-expanded="false" aria-controls="editor">Editar datos</button>
+  </div>
+  <section class="editor" id="editor" hidden>
+    <div>
+      <h2>Cadenas de peticiones</h2>
+      <div class="cadenas">
+        <div class="cadena">
+          <label><input type="radio" name="elegida" value="A" checked> Cadena A <span class="nota" id="cantidadA"></span></label>
+          <textarea id="cadenaA" spellcheck="false" aria-label="Cadena A"></textarea>
+        </div>
+        <div class="cadena">
+          <label><input type="radio" name="elegida" value="B"> Cadena B <span class="nota" id="cantidadB"></span></label>
+          <textarea id="cadenaB" spellcheck="false" aria-label="Cadena B"></textarea>
+        </div>
+      </div>
+      <p class="nota">Pistas separadas por comas o espacios; cada una es una petición, numerada en orden de llegada. Se simula la cadena marcada. Todo se recuerda en este navegador.</p>
+      <div class="archivo">
+        <button class="chico" id="guardar">Guardar en un archivo</button>
+        <label class="boton-archivo">Abrir un archivo<input type="file" id="cargar" accept="application/json,.json" hidden></label>
+      </div>
+    </div>
+    <div class="tiempos">
+      <h2>Disco</h2>
+      <label>TP <input id="tp" type="number" min="1"><small>Última pista: el disco va de 0 a TP</small></label>
+      <label>PC <input id="pc" type="number" min="0"><small>Pista donde están las cabezas al empezar</small></label>
+      <label>STM <input id="stm" type="number" min="0" step="any"><small>Tiempo medio de búsqueda (seek), en ms</small></label>
+      <label>VR <input id="vr" type="number" min="1" step="any"><small>Velocidad de rotación, en rpm</small></label>
+      <label>TT1S <input id="tt1s" type="number" min="0" step="any"><small>Tiempo para transferir un sector, en ms</small></label>
+      <label>TB <input id="tb" type="number" min="1"><small>Sectores por bloque</small></label>
+      <label>Seek <select id="modelo"><option value="promedio">un STM por movimiento</option><option value="proporcional">según la distancia</option></select>
+        <small>"Un STM por movimiento" es el de la consigna; "según la distancia" cuenta 3 × STM / TP por pista</small></label>
+    </div>
+  </section>
+  <div class="ejemplo" id="conclusion" hidden></div>
+  <p id="error" role="alert"></p>
 </header>
 
+<nav class="vistas" role="tablist">
+  <button role="tab" id="verSimulacion" aria-selected="true">Simulación</button>
+  <button role="tab" id="verResultados" aria-selected="false">Tiempos</button>
+  <button role="tab" id="verComparar" aria-selected="false">Comparar algoritmos</button>
+</nav>
+
 <main>
-  <section>
-    <h2>Cadenas de peticiones</h2>
-    <p class="nota">Escribí las pistas separadas por comas o espacios; cada una es una petición, numerada en orden. Se simula la cadena elegida. Las cadenas y los parámetros se recuerdan en este navegador.</p>
-    <div class="cadenas">
-      <div class="cadena" id="cajaA">
-        <header>
-          <label style="display:flex;align-items:center;gap:6px;color:var(--fg)"><input type="radio" name="elegida" value="A" checked> <b>Cadena A</b></label>
-          <span class="nota" id="cantidadA"></span>
-        </header>
-        <textarea id="cadenaA" spellcheck="false"></textarea>
-        <div class="chips" id="chipsA"></div>
-      </div>
-      <div class="cadena" id="cajaB">
-        <header>
-          <label style="display:flex;align-items:center;gap:6px;color:var(--fg)"><input type="radio" name="elegida" value="B"> <b>Cadena B</b></label>
-          <span class="nota" id="cantidadB"></span>
-        </header>
-        <textarea id="cadenaB" spellcheck="false"></textarea>
-        <div class="chips" id="chipsB"></div>
-      </div>
-    </div>
-
-    <h2>Disco y algoritmo</h2>
-    <div class="grupos">
-      <fieldset class="grupo">
-        <legend>Disco</legend>
-        <div class="campos disco">
-          <label><span><b>STM</b> seek medio (ms)</span><input id="stm" type="number" min="0" step="any"></label>
-          <label><span><b>VR</b> rotación (rpm)</span><input id="vr" type="number" min="1" step="any"></label>
-          <label><span><b>TT1S</b> 1 sector (ms)</span><input id="tt1s" type="number" min="0" step="any"></label>
-          <label><span><b>TB</b> bloque (sectores)</span><input id="tb" type="number" min="1"></label>
-          <label><span><b>TP</b> pistas (0 a TP)</span><input id="tp" type="number" min="1"></label>
+  <div id="vistaSimulacion">
+    <div class="simulacion">
+      <section class="panel escenario" aria-label="Estado del disco en este paso">
+        <div class="regla-zona">
+          <span><b>Disco</b>pistas de 0 a <span id="tamanio"></span></span>
+          <div class="regla" id="regla">
+            <div class="eje"></div>
+            <div id="marcas"></div>
+            <div class="tramo" id="tramo" hidden></div>
+            <div class="cabeza" id="cabeza"><i></i><span></span></div>
+          </div>
         </div>
-      </fieldset>
-      <fieldset class="grupo">
-        <legend>Cabezas</legend>
-        <div class="campos cabezas">
-          <label><span><b>PC</b> posición</span><input id="pc" type="number" min="0"></label>
-          <label><span><b>SC</b> sentido</span>
-            <select id="sc"><option value="C">C · creciente</option><option value="D">D · decreciente</option></select>
-          </label>
+        <div class="zona"><span><b>Pendientes</b>en orden de llegada</span><div class="lugar" id="zonaPendientes" data-vacio="No queda ninguna"></div></div>
+        <div class="zona"><span><b>Atendidas</b>en el orden del algoritmo</span><div class="lugar" id="zonaAtendidas" data-vacio="Todavía ninguna"></div></div>
+      </section>
+      <section class="panel explicacion" aria-live="polite">
+        <div class="reloj"><span>Paso <b class="num" id="instante">0</b></span><span class="num" id="deCuantos"></span></div>
+        <h2 id="titulo"></h2>
+        <div id="detalle"></div>
+        <div class="navegacion">
+          <button id="atras" title="Paso anterior (←)">Anterior</button>
+          <button class="principal" id="adelante" title="Paso siguiente (→)">Siguiente</button>
+          <button id="play" title="Reproducir">Reproducir</button>
         </div>
-        <p class="nota" id="notaSentido"></p>
-      </fieldset>
-      <fieldset class="grupo">
-        <legend>Algoritmo</legend>
-        <div class="campos">
-          <label><span>Algoritmo</span>
-            <select id="algoritmo">
-              <option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="SSTF">SSTF</option>
-              <option value="SCAN">SCAN</option><option value="CSCAN">C-SCAN</option><option value="LOOK">LOOK</option>
-              <option value="CLOOK">C-LOOK</option><option value="NSTEP">N-STEP-SCAN</option><option value="FSCAN">F-SCAN</option>
-            </select>
-          </label>
-          <label id="campoN"><span><b>N</b> largo de sublista</span><input id="n" type="number" min="1"></label>
-          <label id="campoK"><span><b>k</b> en la 1.ª lista</span><input id="k" type="number" min="1"></label>
-          <label class="ancho"><span>Modelo de seek</span>
-            <select id="modelo">
-              <option value="promedio">STM por movimiento (consigna)</option>
-              <option value="proporcional">proporcional a la distancia</option>
-            </select>
-          </label>
-        </div>
-      </fieldset>
+      </section>
     </div>
-    <div class="barra-acciones">
-      <button class="principal" id="simular">Simular</button>
-      <label class="ejemplos"><span>Ejemplos</span>
-        <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
-      </label>
-      <div class="archivo">
-        <button id="guardar">Guardar</button>
-        <label class="boton-archivo">
-          <span>Cargar…</span>
-          <input type="file" id="cargar" accept="application/json,.json" hidden>
-        </label>
+    <section class="panel gantt-panel">
+      <div class="gantt-cabeza">
+        <h2>Recorrido del brazo</h2>
+        <input type="range" id="tick" min="0" value="0" aria-label="Paso">
+        <button class="chico" id="inicio">Volver al inicio</button>
+        <button class="chico" id="fin">Ver completo</button>
       </div>
-    </div>
-    <div id="conclusion" class="cuenta" hidden></div>
-    <p id="error" role="alert"></p>
-  </section>
+      <div class="gantt-caja"><svg id="grafico" role="img" aria-label="Recorrido del brazo: pistas hacia la derecha, pasos hacia abajo"></svg></div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+  </div>
 
-  <section id="salida" hidden>
-    <h2 id="titulo"></h2>
-    <div>
-      <h3>Cadena simulada</h3>
-      <div class="chips" id="cadenaSimulada" style="margin-top:6px"></div>
+  <div id="vistaResultados" class="resultados" hidden>
+    <section class="panel tanda">
+      <div class="grandes" id="tanda"></div>
+    </section>
+    <div class="dos-columnas">
+      <section class="panel">
+        <h2>Cálculo del tiempo de acceso total (taT)</h2>
+        <div class="cuenta num" id="cuenta"></div>
+      </section>
+      <section class="panel">
+        <h2>Orden de atención</h2>
+        <div class="gantt-caja"><table class="orden num" id="orden"></table></div>
+      </section>
     </div>
-    <div id="sublistas"></div>
+  </div>
 
-    <div class="controles">
-      <button id="inicio" title="Al principio">⏮</button>
-      <button id="atras" title="Un paso atrás">◀</button>
-      <button id="play">▶ Reproducir</button>
-      <button id="adelante" title="Un paso adelante">▶</button>
-      <button id="fin" title="Al final">⏭</button>
-      <input id="paso" type="range" min="0" max="0" value="0" aria-label="Paso">
-      <span id="pasoTexto"></span>
-    </div>
-    <div class="grafico"><svg id="grafico" role="img" aria-label="Recorrido del brazo"></svg></div>
-    <p class="nota">Horizontal: pistas. Hacia abajo: el orden de los movimientos. Línea punteada: ida al extremo sin atender; línea a rayas: salto (retorno) de C-SCAN o C-LOOK.</p>
-
-    <div class="columnas">
-      <div>
-        <h3>Orden de atención</h3>
-        <div class="tabla-caja" style="margin-top:6px"><table class="datos" id="orden"></table></div>
-      </div>
-      <div style="display:grid;gap:10px;align-content:start">
-        <h3>Tiempos</h3>
-        <div class="cuenta" id="cuenta"></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="seccionComparacion" hidden>
-    <h2>Comparación de los nueve algoritmos</h2>
-    <div id="comparacion" style="display:grid;gap:6px"></div>
-    <p class="nota">Misma cadena y mismo disco. La barra es el taT; ★ marca el menor taT y ◆ la menor distancia. Con el modelo de la consigna, varios algoritmos suelen empatar en taT: probá el seek proporcional.</p>
-  </section>
+  <div id="vistaComparar" hidden>
+    <section class="panel comparar">
+      <h2>Tiempo de acceso total con cada algoritmo</h2>
+      <div id="comparacion"></div>
+      <p class="nota" id="notaComparar"></p>
+    </section>
+  </div>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const escapar = (texto) => String(texto).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const formato = (n, decimales = 4) => Number(n).toLocaleString("es-AR", { maximumFractionDigits: decimales });
-const COLORES_SUBLISTA = ["#b85f00", "#3d7ad6", "#2f8f5b", "#8b46c9", "#c23b7a", "#0f8a8a"];
+const COLORES = ["#2e7dd7", "#d9622b", "#2e9e6a", "#8e5bd0", "#b8921a", "#d04e8a", "#1c9aa6", "#7a7f2e"];
+const NOMBRES = { FIFO: "FIFO", LIFO: "LIFO", SSTF: "SSTF", SCAN: "SCAN", CSCAN: "C-SCAN", LOOK: "LOOK", CLOOK: "C-LOOK", NSTEP: "N-STEP-SCAN", FSCAN: "F-SCAN" };
 const CAMPOS = ["stm", "vr", "tt1s", "tb", "tp", "pc", "sc", "algoritmo", "n", "k", "modelo"];
 const POR_DEFECTO = {
   cadenaA: "100, 1000, 1050, 200, 2000, 550, 500, 220, 220, 700, 1000",
@@ -246,10 +370,16 @@ const POR_DEFECTO = {
 };
 
 let resultado = null;
-let pasoActual = 0;
+let datosUsados = null;
+let t = 0;
 let temporizador = null;
 
-// ---------- Estado del formulario ----------
+const pct = (pista) => `${100 * pista / resultado.tp}%`;
+const pistaDe = (numero) => resultado.peticiones[numero - 1].pista;
+const colorSublista = (s) => COLORES[((s || 1) - 1) % COLORES.length];
+const subiendo = (sentido) => sentido === "CRECIENTE";
+
+// ---------- Estado del formulario (se recuerda en el navegador) ----------
 
 function leerEstado() {
   const estado = { cadenaA: $("cadenaA").value, cadenaB: $("cadenaB").value,
@@ -266,13 +396,8 @@ function aplicarEstado(estado) {
   CAMPOS.forEach((c) => { $(c).value = e[c]; });
 }
 
-function recordar() {
-  try { localStorage.setItem("discosim", JSON.stringify(leerEstado())); } catch (error) { /* sin almacenamiento */ }
-}
-
-function recuperar() {
-  try { return JSON.parse(localStorage.getItem("discosim")) || {}; } catch (error) { return {}; }
-}
+function recordar() { try { localStorage.setItem("discosim", JSON.stringify(leerEstado())); } catch (error) { /* sin almacenamiento */ } }
+function recuperar() { try { return JSON.parse(localStorage.getItem("discosim")) || {}; } catch (error) { return {}; } }
 
 function datosParaSimular() {
   const e = leerEstado();
@@ -284,113 +409,225 @@ function datosParaSimular() {
   };
 }
 
-// ---------- Vista previa de las cadenas y campos que dependen del algoritmo ----------
-
-function pistasDe(texto) {
-  return texto.split(/[,;\s]+/).filter(Boolean);
-}
-
-function dibujarCadenas() {
-  ["A", "B"].forEach((letra) => {
-    const pistas = pistasDe($("cadena" + letra).value);
-    $("chips" + letra).innerHTML = pistas.map((p, i) => `<span><b>${i + 1}:</b>${escapar(p)}</span>`).join("");
-    $("cantidad" + letra).textContent = `${pistas.length} peticiones`;
-    $("caja" + letra).classList.toggle("elegida", leerEstado().elegida === letra);
-  });
+function actualizarCampos() {
   const algoritmo = $("algoritmo").value;
   const pc = Number($("pc").value), tp = Number($("tp").value);
   $("campoN").hidden = algoritmo !== "NSTEP";
   $("campoK").hidden = algoritmo !== "FSCAN";
-  const sinSentido = algoritmo === "FIFO" || algoritmo === "LIFO";
-  const enExtremo = pc === 0 || pc === tp;
-  $("sc").disabled = sinSentido || enExtremo;
-  $("notaSentido").textContent = sinSentido ? "FIFO y LIFO no usan el sentido."
-    : enExtremo ? `Las cabezas están en un extremo: el sentido es ${pc === 0 ? "creciente" : "decreciente"}.` : "";
+  $("campoSentido").hidden = algoritmo === "FIFO" || algoritmo === "LIFO" || pc === 0 || pc === tp;
+  ["A", "B"].forEach((l) => {
+    const n = $("cadena" + l).value.split(/[,;\s]+/).filter(Boolean).length;
+    $("cantidad" + l).textContent = `(${n} peticiones)`;
+  });
 }
 
 // ---------- Simulación ----------
 
 async function pedir(ruta, datos) {
-  const respuesta = await fetch(ruta, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos),
-  });
+  const respuesta = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
   return respuesta.json();
 }
 
-async function simular() {
+async function recalcular() {
   recordar();
-  dibujarCadenas();
+  actualizarCampos();
   const datos = datosParaSimular();
   const [sim, comp] = await Promise.all([pedir("api/simular", datos), pedir("api/comparar", datos)]);
-  if (sim.error) {
-    $("error").textContent = sim.error;
-    return;
-  }
+  if (sim.error) { $("error").textContent = sim.error; return; }
   $("error").textContent = "";
-  resultado = sim;
   detener();
-  $("salida").hidden = false;
-  $("paso").max = resultado.pasos.length;
-  dibujarResultado();
-  irA(resultado.pasos.length);
-  if (!comp.error) {
-    $("seccionComparacion").hidden = false;
-    dibujarComparacion(comp.comparacion, datos.algoritmo);
-  }
+  resultado = sim;
+  datosUsados = datos;
+  $("tick").max = resultado.pasos.length;
+  dibujarResumen();
+  dibujarGrafico();
+  dibujarTiempos();
+  if (!comp.error) dibujarComparacion(comp.comparacion);
+  irA(0, { animar: false });
 }
 
 let espera = null;
-function simularPronto() {
-  clearTimeout(espera);
-  espera = setTimeout(simular, 300);
+function recalcularPronto() { clearTimeout(espera); espera = setTimeout(() => recalcular(), 300); }
+
+function dibujarResumen() {
+  const cadena = leerEstado().elegida;
+  $("resumenCadena").innerHTML = `<span class="ficha-dato">Cadena ${cadena}: ${resultado.peticiones.map((p) => p.pista).join(", ")}</span>`;
+  const sentido = resultado.sentido ? `, ${subiendo(resultado.sentido) ? "subiendo" : "bajando"}` : "";
+  $("resumenDisco").textContent = `Cabezas en la pista ${resultado.posicion}${sentido}. Pistas de 0 a ${resultado.tp}.`;
 }
 
-// ---------- Resultado ----------
+// ---------- Escenario ----------
 
-function dibujarResultado() {
-  const r = resultado;
-  const sentido = r.sentido ? ` · sentido ${r.sentido.toLowerCase()}` : "";
-  $("titulo").textContent = `${r.algoritmo} · cabezas en la pista ${r.posicion}${sentido}`;
-  $("cadenaSimulada").innerHTML = r.peticiones.map((p) => `<span><b>${p.numero}:</b>${p.pista}</span>`).join("");
+// Qué peticiones están pendientes después del paso t
+function pendientesTras(paso) {
+  if (paso >= resultado.pasos.length) return [];
+  return resultado.pasos[paso].pendientes;
+}
 
-  const pistaDe = Object.fromEntries(r.peticiones.map((p) => [p.numero, p.pista]));
-  $("sublistas").innerHTML = r.sublistas.length > 0
-    ? "<h3>Sublistas</h3><div class=\"chips\" style=\"margin-top:6px\">" + r.sublistas.map((s, i) =>
-        `<span style="border-left:4px solid ${COLORES_SUBLISTA[i % COLORES_SUBLISTA.length]}">Sublista ${i + 1}: {${s.map((n) => pistaDe[n]).join(", ")}}</span>`).join("") + "</div>"
-    : "";
+function sublistaDe(numero) {
+  const i = resultado.sublistas.findIndex((s) => s.includes(numero));
+  return i >= 0 ? i + 1 : null;
+}
 
-  let orden = 0;
-  const filas = r.pasos.map((p, i) => {
-    if (p.tipo === "ATENCION") {
-      orden += 1;
-      return `<tr data-paso="${i + 1}"><td>${orden}</td><td>${p.numero}</td><td>${p.desde} → ${p.hasta}</td><td>${p.distancia}</td><td class="izq">${p.sublista ? "sublista " + p.sublista : ""}</td></tr>`;
-    }
-    const nombre = p.tipo === "EXTREMO" ? "ida al extremo" : "retorno";
-    return `<tr class="sin-atencion" data-paso="${i + 1}"><td></td><td></td><td>${p.desde} → ${p.hasta}</td><td>${p.distancia}</td><td class="izq">${nombre}</td></tr>`;
+function dibujarEscenario(animar) {
+  const paso = t > 0 ? resultado.pasos[t - 1] : null;
+  const pendientes = new Set(pendientesTras(t));
+  const posicion = paso ? paso.hasta : resultado.posicion;
+  $("tamanio").textContent = resultado.tp;
+
+  // Marcas de las peticiones, agrupadas por pista; los rótulos cercanos se escalonan para no pisarse
+  const grupos = new Map();
+  resultado.peticiones.forEach((p) => {
+    if (!grupos.has(p.pista)) grupos.set(p.pista, []);
+    grupos.get(p.pista).push(p.numero);
+  });
+  const pistas = [...grupos.keys()].sort((a, b) => a - b);
+  const niveles = [];
+  let html = "";
+  pistas.forEach((pista, i) => {
+    const cerca = i > 0 && (pista - pistas[i - 1]) / resultado.tp < 0.08;
+    niveles[i] = cerca ? (niveles[i - 1] + 1) % 3 : 0;
+    const numeros = grupos.get(pista);
+    const atendida = numeros.every((n) => !pendientes.has(n));
+    const ahora = paso && paso.tipo === "ATENCION" && paso.hasta === pista;
+    const color = resultado.sublistas.length ? colorSublista(sublistaDe(numeros[0])) : "var(--acento)";
+    const alto = 58 - niveles[i] * 18;
+    html += `<div class="peticion${atendida ? " atendida" : ""}${ahora ? " ahora" : ""}" style="left:${pct(pista)};color:${color};top:${niveles[i] * 18}px"
+      title="Pista ${pista}: petición ${numeros.map((n) => "#" + n).join(", ")}">
+      <span class="rotulo" style="color:var(--tinta)">${pista} <small>${numeros.map((n) => "#" + n).join(" ")}</small></span>
+      <span class="palo" style="height:${alto}px"></span><span class="punto-p"></span></div>`;
+  });
+  [0, 0.25, 0.5, 0.75, 1].forEach((f) => { const p = Math.round(f * resultado.tp); html += `<span class="marca-eje num" style="left:${pct(p)}">${p}</span>`; });
+  $("marcas").innerHTML = html;
+
+  // Brazo y tramo recorrido en este paso
+  const cabeza = $("cabeza");
+  cabeza.style.transition = animar && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : "none";
+  cabeza.style.left = pct(posicion);
+  cabeza.querySelector("span").textContent = posicion;
+  const tramo = $("tramo");
+  tramo.hidden = !paso || paso.distancia === 0;
+  if (paso && paso.distancia > 0) {
+    tramo.style.left = pct(Math.min(paso.desde, paso.hasta));
+    tramo.style.width = pct(paso.distancia);
+    tramo.className = `tramo${paso.tipo === "RETORNO" ? " salto" : paso.tipo === "EXTREMO" ? " extremo" : ""}`;
+  }
+
+  // Pendientes y atendidas
+  const siguiente = resultado.pasos.slice(t).find((p) => p.tipo === "ATENCION");
+  $("zonaPendientes").innerHTML = resultado.peticiones.filter((p) => pendientes.has(p.numero)).map((p) => {
+    const s = sublistaDe(p.numero);
+    const borde = s ? colorSublista(s) : "var(--linea)";
+    const extra = s ? ` <small>sublista ${s}</small>` : "";
+    const marca = siguiente && siguiente.numero === p.numero ? " siguiente" : "";
+    return `<span class="chip num${marca}" style="border-left-color:${borde}">#${p.numero} <b>${p.pista}</b> <small>a ${Math.abs(p.pista - posicion)}</small>${extra}</span>`;
   }).join("");
-  $("orden").innerHTML = `<thead><tr><th>Orden</th><th>Petición</th><th>Pista</th><th>Distancia</th><th class="izq"></th></tr></thead>
-    <tbody>${filas}</tbody>
-    <tfoot><tr><td></td><td></td><td><b>dt</b></td><td><b>${r.distancia_total}</b></td><td></td></tr></tfoot>`;
-
-  const t = r.tiempos;
-  const st = t.modelo === "proporcional"
-    ? `st = ${r.distancia_total} pistas × ${formato(t.seek_por_pista)} ms/pista = <b>${formato(t.st_total)} ms</b> <span class="nota">(3 × STM / TP)</span>`
-    : `st = ${t.cantidad_stm} STM × ${formato(t.stm)} ms = <b>${formato(t.st_total)} ms</b>`;
-  $("cuenta").innerHTML = `
-    <span>rr = 30.000 / ${formato(Number($("vr").value))} rpm = <b>${formato(t.rr)} ms</b></span>
-    <span>tt1B = TT1S × TB = ${formato(Number($("tt1s").value))} × ${$("tb").value} = <b>${formato(t.tt1b)} ms</b></span>
-    <span>${st}</span>
-    <span>rr total = ${t.peticiones} rr × ${formato(t.rr)} ms = <b>${formato(t.rr_total)} ms</b></span>
-    <span>tt total = ${t.peticiones} × ${formato(t.tt1b)} ms = <b>${formato(t.tt_total)} ms</b></span>
-    <span style="margin-top:6px">taT = ${formato(t.st_total)} + ${formato(t.rr_total)} + ${formato(t.tt_total)} = <b>${formato(t.tat)} ms</b></span>
-    <span class="nota">Se consideraron ${t.cantidad_stm} STM y ${t.peticiones} rr.</span>`;
-
-  dibujarGrafico();
+  $("zonaAtendidas").innerHTML = resultado.pasos.slice(0, t).filter((p) => p.tipo === "ATENCION")
+    .map((p, i) => `<span class="chip num">${i + 1}.º <b>${p.hasta}</b> <small>#${p.numero}</small></span>`).join("");
 }
+
+// ---------- Explicación del paso ----------
+
+function dibujarExplicacion() {
+  const total = resultado.pasos.length;
+  $("instante").textContent = t;
+  $("deCuantos").textContent = `de ${total}`;
+  let titulo, html = "";
+
+  if (t === 0) {
+    titulo = `Las cabezas están en la pista ${resultado.posicion}`;
+    html += `<p>Hay ${resultado.peticiones.length} peticiones esperando.${resultado.sentido ? ` El brazo viene ${subiendo(resultado.sentido) ? "subiendo (sentido creciente)" : "bajando (sentido decreciente)"}.` : ""}</p>`;
+    html += `<div class="porque"><strong>Cómo elige ${NOMBRES[datosUsados.algoritmo]}</strong>${escapar(reglaGeneral())}</div>`;
+  } else {
+    const paso = resultado.pasos[t - 1];
+    const recorrido = resultado.pasos.slice(0, t).reduce((s, p) => s + p.distancia, 0);
+    if (paso.tipo === "ATENCION") {
+      titulo = paso.distancia === 0 ? `Atiende otra petición en la pista ${paso.hasta}` : `Atiende la pista ${paso.hasta}`;
+      html += `<p>${paso.distancia === 0 ? `La petición #${paso.numero} pide la misma pista: se atiende sin mover el brazo.` : `Petición #${paso.numero}. El brazo va de ${paso.desde} a ${paso.hasta}: ${paso.distancia} pistas.`} En total lleva ${recorrido}.</p>`;
+    } else if (paso.tipo === "EXTREMO") {
+      titulo = `Va hasta el extremo, la pista ${paso.hasta}`;
+      html += `<p>No atiende a nadie: recorre ${paso.distancia} pistas. En total lleva ${recorrido}.</p>`;
+    } else {
+      titulo = `Salta a la pista ${paso.hasta} sin atender`;
+      html += `<p>El salto recorre ${paso.distancia} pistas y también suma. En total lleva ${recorrido}.</p>`;
+    }
+    if (paso.distancia > 0 || paso.tipo !== "ATENCION") html += `<div class="porque"><strong>${paso.tipo === "ATENCION" ? `¿Por qué la ${paso.hasta}?` : "¿Por qué?"}</strong>${porQue(paso)}</div>`;
+    if (t === total) html += `<p>Terminó: recorrió ${resultado.distancia_total} pistas en total. El tiempo de acceso total es ${formato(resultado.tiempos.tat, 2)} ms (el cálculo está en Tiempos).</p>`;
+  }
+  $("titulo").textContent = titulo;
+  $("detalle").innerHTML = html;
+  $("atras").disabled = t === 0;
+  $("adelante").disabled = t === total;
+  $("adelante").textContent = t === total ? "Fin" : `Siguiente: paso ${t + 1}`;
+}
+
+function reglaGeneral() {
+  const n = datosUsados.n, k = datosUsados.k;
+  const subl = resultado.sublistas.map((s, i) => `sublista ${i + 1}: ${s.map(pistaDe).join(", ")}`).join("; ");
+  return {
+    FIFO: "Atiende en el orden en que llegaron las peticiones, sin mirar dónde están.",
+    LIFO: "Atiende primero la última petición que llegó.",
+    SSTF: "Atiende siempre la petición más cercana a las cabezas. A igual distancia, la que está en el sentido en que viene el brazo.",
+    SCAN: "Barre en el sentido actual atendiendo lo que encuentra, llega hasta el extremo del disco y recién ahí da la vuelta.",
+    LOOK: "Barre en el sentido actual atendiendo lo que encuentra y da la vuelta en la última petición, sin ir hasta el extremo.",
+    CSCAN: "Barre en un solo sentido: al llegar al extremo salta al extremo opuesto sin atender y vuelve a barrer en el mismo sentido.",
+    CLOOK: "Barre en un solo sentido: después de la última petición salta a la más lejana del otro lado y sigue en el mismo sentido.",
+    NSTEP: `Divide la cadena en sublistas de ${n} y atiende cada una con SCAN; las que llegan después esperan su sublista. ${subl}.`,
+    FSCAN: `Atiende con SCAN las primeras ${k} peticiones; las demás esperan en una segunda lista. ${subl}.`,
+  }[datosUsados.algoritmo];
+}
+
+function porQue(paso) {
+  const alg = datosUsados.algoritmo;
+  const sube = paso.hasta > paso.desde;
+  const sentidoTexto = (s) => (subiendo(s) ? "subiendo" : "bajando");
+  const lista = (nums) => nums.map((n) => `${pistaDe(n)} (#${n})`).join(", ");
+
+  if (paso.tipo === "EXTREMO") {
+    return escapar(alg === "CSCAN"
+      ? "C-SCAN sigue hasta el extremo del disco antes de saltar al otro lado."
+      : `SCAN no da la vuelta en la última petición: sigue hasta el extremo (${paso.hasta}) y recién ahí vuelve. LOOK se ahorraría este tramo.`);
+  }
+  if (paso.tipo === "RETORNO") {
+    return escapar(alg === "CSCAN"
+      ? `C-SCAN atiende en un solo sentido: salta a ${paso.hasta} sin atender y vuelve a ${sentidoTexto(paso.sentido)}. Las peticiones que pasó de largo esperan una vuelta completa, pero ninguna espera más de una.`
+      : `No quedan peticiones ${subiendo(paso.sentido) ? "arriba" : "abajo"}: C-LOOK salta a la más lejana del otro lado (${paso.hasta}) y sigue ${sentidoTexto(paso.sentido)}.`);
+  }
+  const otras = paso.pendientes.filter((n) => n !== paso.numero);
+  if (alg === "FIFO") return escapar(`Es la que llegó primero de las que quedan (#${paso.numero}). Detrás: ${lista(otras.slice(0, 5)) || "ninguna"}${otras.length > 5 ? " y otras" : ""}.`);
+  if (alg === "LIFO") return escapar(`Es la última que llegó de las que quedan (#${paso.numero}).`);
+  if (alg === "SSTF") {
+    const pistas = [...new Set(paso.pendientes.map(pistaDe))].sort((a, b) => Math.abs(a - paso.desde) - Math.abs(b - paso.desde));
+    let texto = `Distancias desde ${paso.desde}: ` + pistas.slice(0, 4).map((p) => `${p} a ${Math.abs(p - paso.desde)}`).join(", ") + (pistas.length > 4 ? " y otras más lejos" : "") + ". Gana la más cercana.";
+    const empate = otras.find((n) => Math.abs(pistaDe(n) - paso.desde) === paso.distancia && pistaDe(n) !== paso.hasta);
+    if (empate) texto += ` La ${pistaDe(empate)} está a la misma distancia: gana la ${paso.hasta} porque el brazo venía ${sentidoTexto(paso.sentido)}.`;
+    return escapar(texto);
+  }
+  // Algoritmos de barrido
+  const enJuego = paso.sublista ? otras.filter((n) => sublistaDe(n) === paso.sublista) : otras;
+  const adelante = enJuego.filter((n) => (sube ? pistaDe(n) > paso.hasta : pistaDe(n) < paso.hasta)).sort((a, b) => Math.abs(pistaDe(a) - paso.hasta) - Math.abs(pistaDe(b) - paso.hasta));
+  let texto;
+  if (subiendo(paso.sentido) === sube) {
+    texto = `Viene ${sentidoTexto(paso.sentido)} y esta es la más cercana en ese sentido.`;
+  } else {
+    texto = alg === "LOOK" || alg === "NSTEP" || alg === "FSCAN" || alg === "SCAN"
+      ? `No quedan peticiones ${subiendo(paso.sentido) ? "arriba" : "abajo"}: da la vuelta y ahora ${sube ? "sube" : "baja"}; esta es la más cercana.`
+      : `Cambia de sentido y ahora ${sube ? "sube" : "baja"}.`;
+  }
+  texto += adelante.length ? ` Siguen en el camino: ${lista(adelante.slice(0, 4))}${adelante.length > 4 ? " y otras" : ""}.` : "";
+  if (paso.sublista) {
+    const esperan = otras.filter((n) => sublistaDe(n) > paso.sublista && Math.abs(pistaDe(n) - paso.desde) < paso.distancia);
+    const varias = new Set(esperan.map(sublistaDe)).size > 1;
+    if (esperan.length) texto += ` Las de ${varias ? "las sublistas siguientes" : "la sublista siguiente"} (${[...new Set(esperan.map(pistaDe))].join(", ")}) esperan su turno aunque estén más cerca.`;
+  }
+  return escapar(texto);
+}
+
+// ---------- Recorrido del brazo ----------
 
 function dibujarGrafico() {
   const r = resultado;
-  const ANCHO = 640, IZQ = 30, DER = 24, ARRIBA = 30, FILA = 24;
+  const ANCHO = 900, IZQ = 30, DER = 30, ARRIBA = 30, FILA = 24;
   const alto = ARRIBA + (r.pasos.length + 1) * FILA + 10;
   const x = (pista) => IZQ + (pista / r.tp) * (ANCHO - IZQ - DER);
   const y = (i) => ARRIBA + i * FILA + 8;
@@ -400,83 +637,139 @@ function dibujarGrafico() {
     svg += `<line class="guia" x1="${x(pista)}" x2="${x(pista)}" y1="${ARRIBA - 6}" y2="${alto - 6}"></line>`;
     svg += `<text x="${x(pista)}" y="${ARRIBA - 12}" text-anchor="middle">${pista}</text>`;
   });
-  svg += `<circle cx="${x(r.posicion)}" cy="${y(0)}" r="4" fill="var(--fg)"></circle>`;
-  svg += `<text class="pista" x="${x(r.posicion) + 8}" y="${y(0) + 4}">${r.posicion} (inicio)</text>`;
+  svg += `<g data-paso="0"><circle cx="${x(r.posicion)}" cy="${y(0)}" r="5" fill="var(--tinta)"></circle>
+    <text class="pista" x="${x(r.posicion) + 9}" y="${y(0) + 4}">${r.posicion} (inicio)</text></g>`;
   r.pasos.forEach((p, i) => {
-    const color = COLORES_SUBLISTA[((p.sublista || 1) - 1) % COLORES_SUBLISTA.length];
-    const trazo = p.tipo === "RETORNO" ? 'stroke-dasharray="6 4"' : p.tipo === "EXTREMO" ? 'stroke-dasharray="2 3"' : "";
-    const derecha = x(p.hasta) < ANCHO - 90;
-    const etiqueta = p.tipo === "ATENCION" ? `${p.hasta} (#${p.numero})` : `${p.hasta} · ${p.tipo === "EXTREMO" ? "extremo" : "retorno"}`;
-    svg += `<g data-paso="${i + 1}">
-      <line x1="${x(p.desde)}" y1="${y(i)}" x2="${x(p.hasta)}" y2="${y(i + 1)}" stroke="${color}" stroke-width="2" ${trazo}></line>
-      <circle cx="${x(p.hasta)}" cy="${y(i + 1)}" r="${p.tipo === "ATENCION" ? 4 : 3}" fill="${p.tipo === "ATENCION" ? color : "var(--panel)"}" stroke="${color}"></circle>
-      <text class="pista" x="${derecha ? x(p.hasta) + 8 : x(p.hasta) - 8}" y="${y(i + 1) + 4}" text-anchor="${derecha ? "start" : "end"}">${etiqueta}</text>
-    </g>`;
+    const color = r.sublistas.length ? colorSublista(p.sublista) : "var(--acento)";
+    const trazo = p.tipo === "RETORNO" ? 'stroke-dasharray="7 5"' : p.tipo === "EXTREMO" ? 'stroke-dasharray="2 4"' : "";
+    const derecha = x(p.hasta) < ANCHO - 110;
+    const etiqueta = p.tipo === "ATENCION" ? `${p.hasta} (#${p.numero})` : `${p.hasta}, ${p.tipo === "EXTREMO" ? "extremo" : "salto"}`;
+    svg += `<g data-paso="${i + 1}"><title>Paso ${i + 1}: ${p.desde} → ${p.hasta} (${p.distancia} pistas)</title>
+      <rect x="0" y="${y(i) + 2}" width="${ANCHO}" height="${FILA}" fill="transparent"></rect>
+      <line x1="${x(p.desde)}" y1="${y(i)}" x2="${x(p.hasta)}" y2="${y(i + 1)}" stroke="${color}" stroke-width="2.5" ${trazo}></line>
+      <circle cx="${x(p.hasta)}" cy="${y(i + 1)}" r="${p.tipo === "ATENCION" ? 5 : 3.5}" fill="${p.tipo === "ATENCION" ? color : "var(--superficie)"}" stroke="${color}" stroke-width="2"></circle>
+      <text class="pista" x="${derecha ? x(p.hasta) + 9 : x(p.hasta) - 9}" y="${y(i + 1) + 4}" text-anchor="${derecha ? "start" : "end"}">${etiqueta}</text></g>`;
   });
-  $("grafico").setAttribute("viewBox", `0 0 ${ANCHO} ${alto}`);
-  $("grafico").innerHTML = svg;
+  const g = $("grafico");
+  g.setAttribute("viewBox", `0 0 ${ANCHO} ${alto}`);
+  g.setAttribute("width", "100%");
+  g.innerHTML = svg;
+  g.querySelectorAll("g[data-paso]").forEach((el) => el.addEventListener("click", () => { detener(); irA(Number(el.dataset.paso)); }));
+  $("leyenda").innerHTML = (r.sublistas.length
+      ? r.sublistas.map((s, i) => `<span><i style="background:${colorSublista(i + 1)}"></i>sublista ${i + 1}</span>`).join("")
+      : `<span><i style="background:var(--acento)"></i>va a atender una petición</span>`) +
+    '<span>punteado: va hasta el extremo sin atender</span><span>a rayas: salta al otro lado sin atender</span>' +
+    "<span>Las pistas van hacia la derecha; los pasos, hacia abajo.</span>";
 }
 
-// ---------- Reproducción paso a paso ----------
-
-function irA(n) {
-  if (!resultado) return;
-  pasoActual = Math.min(Math.max(n, 0), resultado.pasos.length);
-  $("paso").value = pasoActual;
-  $("pasoTexto").textContent = `paso ${pasoActual} de ${resultado.pasos.length}`;
+function marcarGrafico() {
   document.querySelectorAll("#grafico g[data-paso]").forEach((g) => {
-    g.classList.toggle("futuro", Number(g.dataset.paso) > pasoActual);
+    const n = Number(g.dataset.paso);
+    g.classList.toggle("futuro", n > t);
+    g.classList.toggle("actual", n === t && n > 0);
   });
-  document.querySelectorAll("#orden tr[data-paso]").forEach((fila) => {
-    const numero = Number(fila.dataset.paso);
-    fila.classList.toggle("futuro", numero > pasoActual);
-    fila.classList.toggle("actual", numero === pasoActual);
-  });
+}
+
+// ---------- Navegación ----------
+
+function irA(nuevo, { animar = true } = {}) {
+  if (!resultado) return;
+  t = Math.max(0, Math.min(nuevo, resultado.pasos.length));
+  $("tick").value = t;
+  dibujarEscenario(animar);
+  dibujarExplicacion();
+  marcarGrafico();
 }
 
 function reproducir() {
-  if (temporizador) { detener(); return; }
-  if (pasoActual >= resultado.pasos.length) irA(0);
-  $("play").textContent = "⏸ Pausa";
+  if (temporizador) return detener();
+  if (t >= resultado.pasos.length) irA(0, { animar: false });
+  $("play").textContent = "Pausa";
   temporizador = setInterval(() => {
-    if (pasoActual >= resultado.pasos.length) { detener(); return; }
-    irA(pasoActual + 1);
-  }, 600);
+    if (t >= resultado.pasos.length) return detener();
+    irA(t + 1);
+  }, 1300);
 }
 
 function detener() {
   clearInterval(temporizador);
   temporizador = null;
-  $("play").textContent = "▶ Reproducir";
+  $("play").textContent = "Reproducir";
+}
+
+function mostrarVista(cual) {
+  ["Simulacion", "Resultados", "Comparar"].forEach((v) => {
+    $(`vista${v}`).hidden = v !== cual;
+    $(`ver${v}`).setAttribute("aria-selected", String(v === cual));
+  });
+  if (cual !== "Simulacion") detener();
+}
+
+// ---------- Tiempos ----------
+
+function dibujarTiempos() {
+  const r = resultado, tm = r.tiempos, d = datosUsados;
+  $("tanda").innerHTML = `
+    <div><b class="num">${formato(tm.tat, 2)} ms</b><span>tiempo de acceso total (taT)</span></div>
+    <div><b class="num">${r.distancia_total}</b><span>pistas recorridas (dt)</span></div>
+    <div><b class="num">${tm.cantidad_stm}</b><span>movimientos del brazo (STM)</span></div>`;
+  const st = tm.modelo === "proporcional"
+    ? `st = ${r.distancia_total} pistas × ${formato(tm.seek_por_pista)} ms por pista = <b>${formato(tm.st_total)} ms</b> <span class="nota">(3 × STM / TP)</span>`
+    : `st = ${tm.cantidad_stm} STM × ${formato(tm.stm)} ms = <b>${formato(tm.st_total)} ms</b>`;
+  $("cuenta").innerHTML = `
+    <span>rr = 30.000 / ${formato(d.vr)} rpm = <b>${formato(tm.rr)} ms</b> <span class="nota">(media vuelta del disco)</span></span>
+    <span>tt1B = TT1S × TB = ${formato(d.tt1s)} × ${d.tb} = <b>${formato(tm.tt1b)} ms</b></span>
+    <span>${st}</span>
+    <span>rr total = ${tm.peticiones} × ${formato(tm.rr)} ms = <b>${formato(tm.rr_total)} ms</b></span>
+    <span>tt total = ${tm.peticiones} × ${formato(tm.tt1b)} ms = <b>${formato(tm.tt_total)} ms</b></span>
+    <span style="margin-top:6px">taT = ${formato(tm.st_total)} + ${formato(tm.rr_total)} + ${formato(tm.tt_total)} = <b>${formato(tm.tat)} ms</b></span>
+    <span class="nota">Se consideraron ${tm.cantidad_stm} STM (las peticiones a la misma pista no mueven el brazo; la ida al extremo o el salto se suman al movimiento siguiente) y ${tm.peticiones} rr.</span>`;
+
+  let orden = 0;
+  const filas = r.pasos.map((p) => {
+    if (p.tipo === "ATENCION") {
+      orden += 1;
+      return `<tr><td>${orden}</td><td>#${p.numero}</td><td>${p.desde} → ${p.hasta}</td><td>${p.distancia}</td><td class="izq">${p.sublista ? "sublista " + p.sublista : ""}</td></tr>`;
+    }
+    return `<tr class="sin-atencion"><td></td><td></td><td>${p.desde} → ${p.hasta}</td><td>${p.distancia}</td><td class="izq">${p.tipo === "EXTREMO" ? "ida al extremo" : "salto"}</td></tr>`;
+  }).join("");
+  $("orden").innerHTML = `<thead><tr><th>Orden</th><th>Petición</th><th>Pistas</th><th>Distancia</th><th class="izq"></th></tr></thead>
+    <tbody>${filas}</tbody><tfoot><tr><td></td><td></td><td>dt</td><td>${r.distancia_total}</td><td></td></tr></tfoot>`;
 }
 
 // ---------- Comparación ----------
 
-function dibujarComparacion(comparacion, elegido) {
-  const maximo = Math.max(...comparacion.map((c) => c.tat));
-  const mejorTat = Math.min(...comparacion.map((c) => c.tat));
-  const mejorDt = Math.min(...comparacion.map((c) => c.distancia_total));
-  const iguales = (a, b) => Math.abs(a - b) < 1e-9;
-  $("comparacion").innerHTML = comparacion.map((c) => `
-    <div class="barra ${c.algoritmo === elegido ? "elegida" : ""}">
-      <span>${c.nombre}</span>
-      <span class="pista"><i style="width:${maximo ? (100 * c.tat / maximo) : 0}%"></i></span>
-      <span>taT ${formato(c.tat, 2)} ms${iguales(c.tat, mejorTat) ? " ★" : ""} · dt ${c.distancia_total}${c.distancia_total === mejorDt ? " ◆" : ""}</span>
-    </div>`).join("");
+function dibujarComparacion(comparacion) {
+  const maximo = Math.max(...comparacion.map((c) => c.tat)) || 1;
+  const mejor = Math.min(...comparacion.map((c) => c.tat));
+  const empatados = comparacion.filter((c) => Math.abs(c.tat - mejor) < 1e-9).length;
+  $("comparacion").innerHTML = comparacion.map((c) => {
+    const gana = Math.abs(c.tat - mejor) < 1e-9;
+    const param = c.algoritmo === "NSTEP" ? ` (N = ${datosUsados.n})` : c.algoritmo === "FSCAN" ? ` (k = ${datosUsados.k})` : "";
+    return `<div class="fila-comp ${c.algoritmo === datosUsados.algoritmo ? "elegida" : ""}" data-algoritmo="${c.algoritmo}" role="button" tabindex="0">
+      <span>${escapar(c.nombre)}${param}</span>
+      <span class="pista"><i style="width:${100 * c.tat / maximo}%"></i></span>
+      <span class="valor num">${formato(c.tat, 2)} ms${gana ? `<span class="mejor">${empatados > 1 ? "empata en el menor" : "el menor"}</span>` : ""}<br><small>${c.distancia_total} pistas, ${c.cantidad_stm} STM</small></span>
+    </div>`;
+  }).join("");
+  $("comparacion").querySelectorAll(".fila-comp").forEach((f) => {
+    const elegir = () => { $("algoritmo").value = f.dataset.algoritmo; mostrarVista("Simulacion"); recalcular(); };
+    f.addEventListener("click", elegir);
+    f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegir(); } });
+  });
+  $("notaComparar").textContent = (datosUsados.modelo === "promedio"
+    ? "Con un STM por movimiento (la consigna) la distancia no cambia el tiempo: solo cuenta cuántas veces se mueve el brazo, y por eso varios algoritmos suelen empatar. Probá el seek según la distancia en Editar datos. "
+    : "Con el seek según la distancia, recorrer menos pistas da menos tiempo. ") +
+    "La misma cadena y el mismo disco. Hacé clic en un algoritmo para verlo en la simulación.";
 }
 
-// ---------- Ejemplos (una cadena por estrategia) ----------
+// ---------- Ejemplos ----------
 
 let ejemplos = [];
 
 async function traerEjemplos() {
-  try {
-    ejemplos = await (await fetch("api/ejemplos")).json();
-  } catch (error) {
-    return;
-  }
-  $("ejemplo").innerHTML = '<option value="">Cargar ejemplo…</option>' +
-    ejemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
+  try { ejemplos = await (await fetch("api/ejemplos")).json(); } catch (error) { return; }
+  $("ejemplo").innerHTML = '<option value="">Ejemplos…</option>' + ejemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
 }
 
 function cargarEjemplo(indice) {
@@ -486,21 +779,17 @@ function cargarEjemplo(indice) {
   const elegida = leerEstado().elegida;
   aplicarEstado({ ...leerEstado(), ...parametros, ["cadena" + elegida]: pistas });
   $("conclusion").hidden = false;
-  $("conclusion").innerHTML = `<b>${escapar(ejemplo.nombre)}</b> (cargado en la cadena ${elegida}, con seek proporcional)<br>` +
-    `Ganan en taT: ${ejemplo.ganadores.map(escapar).join(", ")}<br>${escapar(ejemplo.conclusion)}`;
-  simular();
+  $("conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}</strong>
+    <span>${escapar(ejemplo.conclusion)}</span>
+    <span class="nota">Ganan en taT: ${ejemplo.ganadores.map(escapar).join(", ")}. Se cargó en la cadena ${elegida}, con el seek según la distancia.</span>
+    <button class="chico" id="cerrarEjemplo" aria-label="Cerrar el ejemplo">✕</button></div>`;
+  $("cerrarEjemplo").addEventListener("click", ocultarConclusion);
+  recalcular();
 }
+function ocultarConclusion() { $("conclusion").hidden = true; }
+$("ejemplo").addEventListener("change", (e) => { cargarEjemplo(e.target.value); e.target.value = ""; });
 
-$("ejemplo").addEventListener("change", (e) => {
-  cargarEjemplo(e.target.value);
-  e.target.value = "";
-});
-
-function ocultarConclusion() {
-  $("conclusion").hidden = true;
-}
-
-// ---------- Guardar y cargar ----------
+// ---------- Guardar y abrir ----------
 
 $("guardar").addEventListener("click", () => {
   const archivo = new Blob([JSON.stringify(leerEstado(), null, 2)], { type: "application/json" });
@@ -516,7 +805,7 @@ $("cargar").addEventListener("change", async (e) => {
   if (!archivo) return;
   try {
     aplicarEstado(JSON.parse(await archivo.text()));
-    simular();
+    recalcular();
   } catch (error) {
     $("error").textContent = "El archivo no es un JSON válido de discosim.";
   }
@@ -526,18 +815,33 @@ $("cargar").addEventListener("change", async (e) => {
 // ---------- Conexiones ----------
 
 aplicarEstado(recuperar());
-dibujarCadenas();
-$("simular").addEventListener("click", simular);
-["cadenaA", "cadenaB", ...CAMPOS].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); dibujarCadenas(); simularPronto(); }));
-document.querySelectorAll('input[name="elegida"]').forEach((r) => r.addEventListener("change", () => { dibujarCadenas(); simularPronto(); }));
-$("paso").addEventListener("input", () => { detener(); irA(Number($("paso").value)); });
-$("inicio").addEventListener("click", () => { detener(); irA(0); });
-$("fin").addEventListener("click", () => { detener(); irA(Infinity); });
-$("atras").addEventListener("click", () => { detener(); irA(pasoActual - 1); });
-$("adelante").addEventListener("click", () => { detener(); irA(pasoActual + 1); });
+$("editar").addEventListener("click", () => {
+  const abrir = $("editor").hidden;
+  $("editor").hidden = !abrir;
+  $("editar").setAttribute("aria-expanded", String(abrir));
+  $("editar").textContent = abrir ? "Cerrar datos" : "Editar datos";
+});
+["cadenaA", "cadenaB", "stm", "vr", "tt1s", "tb", "tp", "pc", "n", "k"].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); actualizarCampos(); recalcularPronto(); }));
+["algoritmo", "sc", "modelo"].forEach((id) => $(id).addEventListener("change", () => recalcular()));
+document.querySelectorAll('input[name="elegida"]').forEach((r) => r.addEventListener("change", () => { ocultarConclusion(); recalcular(); }));
+$("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value), { animar: false }); });
+$("inicio").addEventListener("click", () => { detener(); irA(0, { animar: false }); });
+$("fin").addEventListener("click", () => { detener(); irA(Infinity, { animar: false }); });
+$("atras").addEventListener("click", () => { detener(); irA(t - 1); });
+$("adelante").addEventListener("click", () => { detener(); irA(t + 1); });
 $("play").addEventListener("click", reproducir);
+$("verSimulacion").addEventListener("click", () => mostrarVista("Simulacion"));
+$("verResultados").addEventListener("click", () => mostrarVista("Resultados"));
+$("verComparar").addEventListener("click", () => mostrarVista("Comparar"));
+document.addEventListener("keydown", (e) => {
+  if (!resultado || $("vistaSimulacion").hidden) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight") { detener(); irA(t + 1); }
+  if (e.key === "ArrowLeft") { detener(); irA(t - 1); }
+});
+
 traerEjemplos();
-simular();
+recalcular();
 </script>
 </body>
 </html>
