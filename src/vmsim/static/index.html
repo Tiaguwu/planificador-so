@@ -163,8 +163,8 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .fila-comp .mejor { color: var(--acento); font-size: .85rem; margin-left: 6px; }
 @media (max-width: 640px) { .fila-comp { grid-template-columns: 1fr; gap: 4px; } .fila-comp .valor { text-align: left; } }
 
-:root { --ok: #2e8b57; }
-@media (prefers-color-scheme: dark) { :root { --ok: #5cc28a; } }
+:root { --ok: #2e8b57; --fallo: #c8372d; }
+@media (prefers-color-scheme: dark) { :root { --ok: #3f9e6a; --fallo: #d0473c; } }
 /* ---------- Propio de memoria virtual ---------- */
 .modos { display: inline-flex; background: var(--hundido); border-radius: 10px; padding: 3px; gap: 2px; }
 .modos button { border: none; background: transparent; padding: 6px 14px; border-radius: 8px; color: var(--suave); font-weight: 550; }
@@ -180,20 +180,23 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .marco .bits span.on { background: var(--tinta); color: var(--superficie); font-weight: 700; }
 .marco.vacio { border-style: dashed; background: transparent; }
 .marco.vacio .pag { color: var(--suave); font-weight: 400; font-size: 1.2rem; }
-.marco.entra { background: var(--acento); border-color: var(--acento); color: #fff; }
-.marco.entra .cual, .marco.entra .dato { color: rgba(255,255,255,.88); }
-.marco.entra .bits span { background: rgba(255,255,255,.2); color: #fff; }
-.marco.entra .bits span.on { background: #fff; color: var(--acento); }
-.marco.acierto { box-shadow: 0 0 0 3px var(--ok); }
+.marco.entra { background: var(--fallo); border-color: var(--fallo); color: #fff; }
+.marco.acierto { background: var(--ok); border-color: var(--ok); color: #fff; }
+.marco.entra .cual, .marco.entra .dato, .marco.acierto .cual, .marco.acierto .dato { color: rgba(255,255,255,.9); }
+.marco.entra .bits span, .marco.acierto .bits span { background: rgba(255,255,255,.22); color: #fff; }
+.marco.entra .bits span.on { background: #fff; color: var(--fallo); }
+.marco.acierto .bits span.on { background: #fff; color: var(--ok); }
 .marco .sale { font-size: .75rem; font-weight: 600; }
 .marco.puntero::before { content: "▼ puntero"; position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: .7rem; font-weight: 700; color: var(--tinta); white-space: nowrap; }
 .marcos-zona { padding-top: 14px; }
 .cadena-refs { display: flex; flex-wrap: wrap; gap: 4px; }
-.cadena-refs button { min-width: 34px; padding: 2px 6px; border-radius: 7px; font-size: .9rem; display: grid; justify-items: center; line-height: 1.15; }
-.cadena-refs button small { font-size: .65rem; color: var(--error); font-weight: 700; min-height: 1em; }
-.cadena-refs button.futuro { opacity: .35; }
-.cadena-refs button.ahora { border-color: var(--tinta); box-shadow: 0 0 0 1px var(--tinta); font-weight: 700; }
-.cadena-refs sup { color: var(--acento); font-size: .65rem; }
+.cadena-refs button { position: relative; min-width: 36px; height: 34px; padding: 0 8px; border-radius: 8px; font-size: .95rem; font-weight: 600; }
+.cadena-refs button.fallo { background: color-mix(in srgb, var(--fallo) 16%, var(--superficie)); border-color: color-mix(in srgb, var(--fallo) 55%, transparent); color: var(--fallo); }
+.cadena-refs button.acierto { background: color-mix(in srgb, var(--ok) 16%, var(--superficie)); border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
+.cadena-refs button.futuro { opacity: .4; font-weight: 400; }
+.cadena-refs button.ahora { box-shadow: 0 0 0 2px var(--tinta); }
+.cadena-refs .esc { position: absolute; top: -1px; right: 2px; font-size: .62rem; font-weight: 400; color: var(--suave); }
+table.marcos thead th small.esc { color: var(--suave); font-size: .7rem; margin-left: 1px; }
 .porque ol { margin: 4px 0 0; padding-left: 20px; font-size: .88rem; }
 table.marcos { border-collapse: separate; border-spacing: 3px; font-size: .9rem; }
 table.marcos th { color: var(--suave); font-weight: 500; font-size: .75rem; padding: 2px 6px; text-align: right; white-space: nowrap; }
@@ -201,8 +204,8 @@ table.marcos thead th { text-align: center; color: var(--tinta); font-size: .9re
 table.marcos thead th small { color: var(--acento); }
 table.marcos td { width: 34px; height: 30px; text-align: center; background: var(--hundido); border-radius: 5px; position: relative; cursor: pointer; transition: opacity .25s; }
 table.marcos td.vacio { background: transparent; }
-table.marcos td.nuevo { background: var(--acento); color: #fff; font-weight: 700; }
-table.marcos td.acierto { box-shadow: inset 0 0 0 2px var(--ok); }
+table.marcos td.nuevo { background: var(--fallo); color: #fff; font-weight: 700; }
+table.marcos td.acierto { background: var(--ok); color: #fff; font-weight: 700; }
 table.marcos td sup { font-size: .6rem; position: absolute; top: 0; right: 3px; }
 table.marcos td .m { position: absolute; bottom: 0; right: 3px; font-size: .58rem; font-weight: 700; }
 table.marcos td .ptr { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font-size: .65rem; }
@@ -210,7 +213,8 @@ table.marcos tr.f td, table.marcos tr.sale td { background: transparent; height:
 table.marcos tr.f td { color: var(--error); font-weight: 700; }
 table.marcos tr.sale td { color: var(--suave); }
 table.marcos tr.sale td.disco { color: var(--error); }
-table.marcos .futuro { opacity: .15; }
+table.marcos td.futuro { visibility: hidden; }
+table.marcos th.futuro { opacity: .35; }
 table.marcos td.ahora { box-shadow: 0 0 0 2px var(--tinta); }
 table.marcos thead th.ahora { color: var(--acento); font-weight: 700; }
 .curva-caja { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -247,7 +251,8 @@ table.accesos th { text-align: left; color: var(--suave); font-weight: 500; font
 table.accesos td { padding: 6px 8px; border-bottom: 1px solid var(--linea); white-space: nowrap; transition: opacity .25s; }
 table.accesos td.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
 table.accesos tr { cursor: pointer; }
-table.accesos tr.futuro td { opacity: .2; }
+table.accesos tr.futuro td { opacity: .35; }
+table.accesos tr.futuro td:nth-child(n+3) { visibility: hidden; }
 table.accesos tr.ahora td { background: var(--hundido); }
 table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento); }
 .si { color: var(--ok); font-weight: 700; }
@@ -273,13 +278,42 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
 .flecha-puntero span { position: absolute; transform: translateX(-50%); }
 #zonaMarcos.barriendo .marco.puntero::before { visibility: hidden; }
 
+/* ---------- Cabecera (15/12/2026): volver, tira de datos y Editar datos ---------- */
+:root { --mejor: #7c4dcc; }
+@media (prefers-color-scheme: dark) { :root { --mejor: #b99af5; } }
+.barra-superior { padding: 14px 24px 12px; gap: 12px 16px; }
+a.volver { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border: 1px solid var(--linea); border-radius: 999px;
+            background: var(--superficie); color: var(--suave); font-size: .88rem; font-weight: 550; text-decoration: none; transition: background .15s, color .15s, border-color .15s; }
+a.volver svg { fill: currentColor; opacity: .8; }
+a.volver:hover { background: var(--hundido); color: var(--tinta); border-color: var(--suave); }
+a.volver:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+.resumen { width: calc(100% - 48px); max-width: 1192px; margin: 0 auto 14px; padding: 8px 8px 8px 14px; background: var(--hundido); border-radius: 12px; gap: 8px 14px; }
+.resumen .ficha-dato { background: var(--superficie); }
+.resumen .datos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; flex: 1 1 auto; min-width: 0; }
+.resumen .ficha-dato { border-radius: 14px; }
+@media (min-width: 641px) {
+  .resumen { flex-wrap: nowrap; }
+  .resumen > .controles, button.editar { flex: none; }
+}
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.controles .politica { font-size: .92rem; }
+.sep { width: 1px; align-self: stretch; min-height: 24px; background: var(--linea); }
+button.editar { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: .9rem;
+                 color: var(--acento); background: var(--superficie); border: 1px solid color-mix(in srgb, var(--acento) 45%, transparent); }
+button.editar::before { content: ""; width: 13px; height: 13px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.3 1.7a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L5.6 13.4 2 14l.6-3.6z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.3 1.7a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L5.6 13.4 2 14l.6-3.6z'/%3E%3C/svg%3E") center / contain no-repeat; }
+button.editar:hover { background: color-mix(in srgb, var(--acento) 10%, var(--superficie)); border-color: var(--acento); }
+button.editar[aria-expanded="true"] { background: var(--acento); color: #fff; border-color: var(--acento); }
+button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9M12.5 3.5l-9 9' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 3.5l9 9M12.5 3.5l-9 9' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.fila-comp .mejor { color: var(--mejor); font-weight: 650; }
+@media (max-width: 640px) { .resumen { width: calc(100% - 24px); } .sep { display: none; } }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
   <div class="barra-superior">
-    <a href="../">← Simuladores</a>
+    <a class="volver" href="../" title="Volver a todos los simuladores"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.5"/></svg>Simuladores</a>
     <h1>Memoria virtual</h1>
     <div class="modos" role="tablist" aria-label="Qué simular">
       <button role="tab" id="modoReemplazo" aria-selected="true">Reemplazo de páginas</button>
@@ -289,6 +323,7 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
 
   <div id="cabReemplazo">
     <div class="resumen">
+      <div class="controles">
       <select id="ejemplo" class="ejemplos-sel" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
       <label class="politica">Algoritmo
         <select id="algoritmo">
@@ -300,8 +335,12 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
         </select>
       </label>
       <label class="politica">Marcos <input id="marcos" type="number" min="1" max="20" value="3"></label>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="datos">
       <span class="ficha-dato" id="resumenReferencias"></span>
-      <button class="chico" id="editarR" aria-expanded="false">Editar referencias</button>
+      </div>
+      <button class="editar" id="editarR" aria-expanded="false">Editar referencias</button>
     </div>
     <section class="editor-simple" id="editorR" hidden>
       <textarea id="referencias" spellcheck="false" aria-label="Cadena de referencias">7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 0, 3, 2, 1, 2, 7, 0, 1</textarea>
@@ -313,9 +352,14 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
 
   <div id="cabTraduccion" hidden>
     <div class="resumen">
-      <select id="t_ejemplo" class="ejemplos-sel" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
+      <div class="controles">
+        <select id="t_ejemplo" class="ejemplos-sel" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="datos">
       <span id="resumenTraduccion"></span>
-      <button class="chico" id="editarT" aria-expanded="false">Editar datos</button>
+      </div>
+      <button class="editar" id="editarT" aria-expanded="false">Editar datos</button>
     </div>
     <section class="editor-simple" id="editorT" hidden>
       <label class="nota" for="t_direcciones">Direcciones lógicas: en decimal, en hexadecimal con 0x o en binario con 0b; con w al final si es escritura.</label>
@@ -353,7 +397,7 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
     <div class="simulacion">
       <section class="panel escenario" aria-label="Los marcos en esta referencia">
         <div class="zona marcos-zona"><span><b>Marcos</b>la memoria</span><div class="marcos-grid" id="zonaMarcos"></div></div>
-        <div class="zona"><span><b>Referencias</b>F marca un fallo</span><div class="cadena-refs" id="zonaCadena"></div></div>
+        <div class="zona"><span><b>Referencias</b>rojo: fallo, verde: acierto, ✎: escritura</span><div class="cadena-refs" id="zonaCadena"></div></div>
       </section>
       <section class="panel explicacion" aria-live="polite">
         <div class="reloj"><span>Referencia <b class="num" id="instante">1</b></span><span class="num" id="deCuantos"></span></div>
@@ -484,7 +528,7 @@ async function simular() {
   $("error").textContent = "";
   resultado = r;
   $("paso").max = r.pasos.length - 1;
-  $("resumenReferencias").textContent = "Referencias: " + r.pasos.map((p) => p.pagina + (p.escritura ? "w" : "")).join(", ");
+  $("resumenReferencias").textContent = "Referencias: " + r.pasos.map((p) => p.pagina + (p.escritura ? "✎" : "")).join(", ");
   dibujarIndicadores();
   dibujarComparacion(c);
   irA(0, { animar: false });
@@ -545,8 +589,8 @@ function dibujarEscenario() {
   }).join("");
 
   $("zonaCadena").innerHTML = resultado.pasos.map((q, k) =>
-    `<button class="${k > j ? "futuro" : ""}${k === j ? " ahora" : ""}" data-paso="${k}" title="Referencia ${k + 1}">
-      <span>${q.pagina}${q.escritura ? "<sup>w</sup>" : ""}</span><small>${k <= j && q.fallo ? "F" : ""}</small></button>`).join("");
+    `<button class="${k > j ? "futuro" : q.fallo ? "fallo" : "acierto"}${k === j ? " ahora" : ""}" data-paso="${k}" title="Referencia ${k + 1}${k <= j ? (q.fallo ? ": fallo" : ": acierto") : ""}${q.escritura ? " (escritura)" : ""}">
+      ${q.pagina}${q.escritura ? '<span class="esc" title="escritura">✎</span>' : ""}</button>`).join("");
   $("zonaCadena").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { detener(); irA(Number(b.dataset.paso)); }));
 }
 
@@ -639,7 +683,7 @@ function dibujarTabla() {
   const { pasos, marcos } = resultado;
   const reloj = esReloj();
   const clase = (j) => (j > actual ? "futuro" : j === actual ? "ahora" : "");
-  let html = "<thead><tr><th>Ref.</th>" + pasos.map((p, j) => `<th class="${clase(j)}" data-paso="${j}">${p.pagina}${p.escritura ? "<small>w</small>" : ""}</th>`).join("") + "</tr></thead><tbody>";
+  let html = "<thead><tr><th>Ref.</th>" + pasos.map((p, j) => `<th class="${clase(j)}" data-paso="${j}">${p.pagina}${p.escritura ? '<small class="esc" title="escritura">✎</small>' : ""}</th>`).join("") + "</tr></thead><tbody>";
   for (let m = 0; m < marcos; m++) {
     html += `<tr><th>Marco ${m}</th>`;
     pasos.forEach((p, j) => {
@@ -662,8 +706,8 @@ function dibujarTabla() {
     `<td class="${p.a_disco ? "disco" : ""} ${clase(j)}" data-paso="${j}">${p.victima === null ? "" : `${p.victima}${p.a_disco ? "↓" : ""}`}</td>`).join("");
   $("tabla").innerHTML = html + "</tr></tbody>";
   $("tabla").querySelectorAll("[data-paso]").forEach((c) => c.addEventListener("click", () => { detener(); irA(Number(c.dataset.paso)); }));
-  $("leyenda").innerHTML = '<span><i style="background:var(--acento)"></i>página que entra (fallo)</span>' +
-    '<span><i style="box-shadow:inset 0 0 0 2px var(--ok)"></i>acierto</span>' +
+  $("leyenda").innerHTML = '<span><i style="background:var(--fallo)"></i>fallo: la página entra</span>' +
+    '<span><i style="background:var(--ok)"></i>acierto</span><span>✎ escritura</span>' +
     "<span>F: fallo. Sale: la víctima (↓: se escribe en disco)</span>" +
     (reloj ? "<span>*: R en 1. m: M en 1 (modificada). ▸: puntero</span>" : "");
 }
@@ -779,7 +823,7 @@ function dibujarComparacion(c) {
     <div class="fila-comp ${f.algoritmo === resultado.algoritmo ? "elegida" : ""}" data-algoritmo="${f.algoritmo}" role="button" tabindex="0" style="grid-template-columns:8.5em minmax(0,1fr) 8.5em">
       <span>${escapar(f.nombre)}</span>
       <span class="pista"><i style="width:${100 * f.fallos / maximo}%;background:${COLORES[f.algoritmo]}"></i></span>
-      <span class="valor num">${f.fallos} fallos${f.algoritmo !== "OPTIMO" && f.fallos === mejor ? '<span class="mejor">el mejor</span>' : ""}<br><small>${f.escrituras} a disco</small></span>
+      <span class="valor num">${f.fallos} fallos${f.algoritmo !== "OPTIMO" && f.fallos === mejor ? '<span class="mejor">★ el mejor</span>' : ""}<br><small>${f.escrituras} a disco</small></span>
     </div>`).join("");
   $("barras").querySelectorAll(".fila-comp").forEach((b) => {
     const elegir = () => { $("algoritmo").value = b.dataset.algoritmo; mostrarVista("Simulacion"); simular(); };
