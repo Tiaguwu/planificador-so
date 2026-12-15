@@ -1,4 +1,4 @@
-"""Simulación de accesos a memoria: traducción, TLB y fallos de página."""
+"""Simulación de accesos a memoria: traducción, TLB y fallos de página (VM-16 a VM-19, VM-23)."""
 
 from dataclasses import dataclass
 
@@ -26,11 +26,17 @@ class Acceso:
     marcos: tuple             # foto de los marcos después del acceso
 
 
+def eat_paginacion(p, *, t_mem, t_servicio):
+    """TAE de la teoría (clase 4.2, diapositiva 41): (1 − p)·t_mem + p·t_servicio, con p = tasa de fallos de página."""
+    return (1 - p) * t_mem + p * t_servicio
+
+
 @dataclass(frozen=True)
 class ResultadoAccesos:
     accesos: tuple
     t_tlb: float
     t_mem: float
+    t_fallo: float = 0
 
     @property
     def aciertos_tlb(self):
@@ -43,6 +49,14 @@ class ResultadoAccesos:
     @property
     def tasa_aciertos(self):
         return self.aciertos_tlb / len(self.accesos)
+
+    @property
+    def tasa_fallos_pagina(self):
+        return self.fallos_pagina / len(self.accesos)
+
+    @property
+    def tae_clase(self):
+        return eat_paginacion(self.tasa_fallos_pagina, t_mem=self.t_mem, t_servicio=self.t_fallo)
 
     @property
     def tae_simulado(self):
@@ -65,7 +79,7 @@ def simular_accesos(direcciones, *, tamanio_pagina, marcos, algoritmo, entradas_
     _validar_tiempos(t_tlb, t_mem, t_fallo)
     traducidas = [traducir(d.valor, tamanio_pagina) for d in direcciones]
 
-    # 1. Las páginas forman una cadena de referencias: el algoritmo de la etapa 1 decide los fallos 
+    # 1. Las páginas forman una cadena de referencias: el algoritmo de la etapa 1 decide los fallos (VM-16)
     referencias = [Referencia(pagina, d.escritura) for d, (pagina, _) in zip(direcciones, traducidas)]
     pasos = algoritmo(referencias, marcos).pasos
 
@@ -80,10 +94,10 @@ def simular_accesos(direcciones, *, tamanio_pagina, marcos, algoritmo, entradas_
             acierto, tiempo = True, t_tlb + t_mem
         else:
             acierto = False
-            tiempo = t_tlb + 2 * t_mem               # TLB, tabla de páginas y dato 
+            tiempo = t_tlb + 2 * t_mem               # TLB, tabla de páginas y dato (VM-18)
             if paso.fallo:
                 tiempo += t_fallo
-            if paso.victima is not None:             # la víctima ya no está en memoria 
+            if paso.victima is not None:             # la víctima ya no está en memoria (VM-17)
                 invalidada = tlb.invalidar(paso.victima)
             sale_tlb = tlb.agregar(pagina, marco)
         accesos.append(Acceso(
@@ -91,4 +105,4 @@ def simular_accesos(direcciones, *, tamanio_pagina, marcos, algoritmo, entradas_
             fisica(marco, desplazamiento, tamanio_pagina), tiempo, paso.victima, paso.a_disco,
             invalidada, sale_tlb, tlb.entradas, paso.marcos))
 
-    return ResultadoAccesos(tuple(accesos), t_tlb, t_mem)
+    return ResultadoAccesos(tuple(accesos), t_tlb, t_mem, t_fallo)

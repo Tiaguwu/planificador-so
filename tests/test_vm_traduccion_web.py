@@ -79,3 +79,10 @@ def test_servidor_traducir_y_ejemplos():
     mal = cliente.post("/memoria-virtual/api/traducir", json={**DATOS, "tamanio_pagina": 1000})
     assert mal.status_code == 400 and "tamaño de página" in mal.get_json()["error"]
     assert len(cliente.get("/memoria-virtual/api/ejemplos-traduccion").get_json()) == len(ejemplos_traduccion())
+
+
+def test_traducir_devuelve_el_tae_de_la_clase():
+    resultado = traducir_accesos(DATOS)
+
+    assert resultado["tasa_fallos_pagina"] == pytest.approx(0.5)
+    assert resultado["tae_clase"] == pytest.approx(550)

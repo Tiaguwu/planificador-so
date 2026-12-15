@@ -62,6 +62,17 @@ EJEMPLOS = [
 ]
 
 
+EJEMPLOS.append({
+    "nombre": "Cadena de la clase (diapositiva 48)",
+    "datos": {"referencias": "7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 0, 3, 2, 1, 2, 7, 0, 1", "marcos": 3, "algoritmo": "FIFO"},
+    "clase": {"algoritmo": "FIFO", "fallos": 15},
+    "conclusion": (
+        "La secuencia de referencia de la teoría (clase 4.2): con 3 marcos, FIFO hace 15 fallos de página, como "
+        "en la diapositiva 48. Cambiá el algoritmo para comparar: el Óptimo hace 9, LRU 13 y los relojes 14."
+    ),
+})
+
+
 # ---------- Etapa 2: traducción de direcciones con TLB ----------
 
 _TIEMPOS = {"tamanio_pagina": 1024, "t_tlb": 20, "t_mem": 100, "t_fallo": 1000}

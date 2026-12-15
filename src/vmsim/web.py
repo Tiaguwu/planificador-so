@@ -109,6 +109,8 @@ def traducir_accesos(datos):
         "aciertos_tlb": resultado.aciertos_tlb,
         "fallos_pagina": resultado.fallos_pagina,
         "tasa_aciertos": resultado.tasa_aciertos,
+        "tasa_fallos_pagina": resultado.tasa_fallos_pagina,
+        "tae_clase": resultado.tae_clase,
         "tae_simulado": resultado.tae_simulado,
         "tae_formula": resultado.tae_formula,
     }

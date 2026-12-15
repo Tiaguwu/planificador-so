@@ -56,3 +56,10 @@ def test_servidor_entrega_los_ejemplos():
 
     assert respuesta.status_code == 200
     assert len(respuesta.get_json()) == len(EJEMPLOS)
+
+
+def test_la_cadena_de_la_clase_da_15_fallos_con_fifo():
+    ejemplo = next(e for e in EJEMPLOS if "clase" in e)
+
+    fifo = next(f for f in comparar(ejemplo["datos"])["comparacion"] if f["algoritmo"] == "FIFO")
+    assert fifo["fallos"] == ejemplo["clase"]["fallos"] == 15

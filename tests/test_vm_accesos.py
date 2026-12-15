@@ -1,6 +1,6 @@
 import pytest
 
-from vmsim.accesos import simular_accesos
+from vmsim.accesos import eat_paginacion, simular_accesos
 from vmsim.algoritmos import fifo, lru, reloj
 from vmsim.direcciones import leer_direcciones
 
@@ -79,3 +79,16 @@ def test_las_escrituras_llegan_al_algoritmo():
 def test_tiempos_negativos(cambio, campo):
     with pytest.raises(ValueError, match=campo):
         simular_accesos(DIRECCIONES, **{**DATOS, **cambio})
+
+
+def test_eat_de_la_clase_con_el_ejemplo_de_la_diapositiva_42():
+    # memoria 200 ns, servir un fallo 8 ms, un fallo cada 1000 accesos
+    assert eat_paginacion(0.001, t_mem=200, t_servicio=8_000_000) == pytest.approx(8199.8)
+    assert eat_paginacion(0, t_mem=200, t_servicio=8_000_000) == 200
+
+
+def test_tae_de_la_clase_con_la_tasa_de_fallos_observada():
+    resultado = simular_accesos(DIRECCIONES, **DATOS)
+
+    assert resultado.tasa_fallos_pagina == pytest.approx(3 / 6)
+    assert resultado.tae_clase == pytest.approx(0.5 * 100 + 0.5 * 1000)

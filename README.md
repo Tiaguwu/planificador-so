@@ -252,6 +252,7 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 | La aproximación ayuda | Reloj | el bit R le da otra oportunidad a la página que se vuelve a pedir |
 | Páginas escritas | Reloj mejorado | prefiere sacar páginas limpias: menos fallos y ninguna escritura a disco |
 | Anomalía de Belady | — | FIFO hace 9 fallos con 3 marcos y 10 con 4 |
+| Cadena de la clase | — | la de la teoría (diapositiva 48): FIFO con 3 marcos hace 15 fallos; es la que trae la página por defecto |
 
 ### Traducción de direcciones (pestaña TLB)
 
@@ -260,7 +261,7 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 - **Cada acceso, paso a paso:** la dirección en binario partida en página y desplazamiento, acierto o fallo en la TLB, fallo de página, marco, dirección física (el desplazamiento pasa igual), tiempo y qué entró o salió de la TLB y de la memoria, con el estado de la TLB y de los marcos.
 - **Costo de cada acceso** (primero se consulta la TLB): acierto = t TLB + t memoria; fallo de TLB = t TLB + 2 × t memoria; fallo de página = además, el tiempo de fallo.
 - **Invalidación:** si una página sale de memoria, su entrada en la TLB se borra.
-- **TAE:** el simulado (promedio de los tiempos) y el de la fórmula de la práctica, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con las cuentas escritas. Si difieren es por los fallos de página, que la fórmula no cuenta.
+- **TAE, con las cuentas escritas:** el de la teoría de la materia, (1 − p) × t mem + p × t fallo, con p = tasa de fallos de página; el de la TLB, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con h = tasa de aciertos; y el simulado, el promedio de lo que costó cada acceso, que junta las dos cosas.
 - **Ejemplos:** localidad (la TLB acierta casi siempre), un ciclo más grande que la TLB (no acierta nunca) e invalidación.
 
 ### Criterios de la simulación

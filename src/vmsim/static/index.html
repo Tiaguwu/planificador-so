@@ -157,7 +157,7 @@ table.accesos tr.actual td:first-child { box-shadow: inset 3px 0 0 var(--accent)
     <h2>Datos</h2>
     <div class="datos">
       <label class="ref"><span>Cadena de referencias (marcá las escrituras con w, por ejemplo <code>3w</code>)</span>
-        <input id="referencias" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1">
+        <input id="referencias" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 0, 3, 2, 1, 2, 7, 0, 1">
       </label>
       <label>Marcos
         <input id="marcos" type="number" min="1" max="20" value="3">
@@ -774,27 +774,31 @@ function dibujarIndicadoresT() {
   const tarjeta = (valor, texto) => `<div class="indicador"><b>${valor}</b><span>${texto}</span></div>`;
   $("t_indicadores").innerHTML =
     tarjeta(`${r.aciertos_tlb} / ${n}`, `aciertos en la TLB (${(r.tasa_aciertos * 100).toFixed(1)} %)`) +
-    tarjeta(r.fallos_pagina, "fallos de página") +
-    tarjeta(`${numero(r.tae_simulado)} ns`, "TAE simulado") +
-    tarjeta(`${numero(r.tae_formula)} ns`, "TAE con la fórmula");
+    tarjeta(`${r.fallos_pagina} / ${n}`, `fallos de página (p = ${numero(r.tasa_fallos_pagina)})`) +
+    tarjeta(`${numero(r.tae_clase)} ns`, "TAE de la teoría (fallos de página)") +
+    tarjeta(`${numero(r.tae_formula)} ns`, "TAE con la TLB") +
+    tarjeta(`${numero(r.tae_simulado)} ns`, "TAE simulado");
 }
 
 function dibujarTae() {
   const r = traduccionResultado;
   const n = r.accesos.length;
   const h = r.tasa_aciertos;
+  const p = r.tasa_fallos_pagina;
   const tiempos = r.accesos.map((a) => numero(a.tiempo));
   const suma = r.accesos.reduce((s, a) => s + a.tiempo, 0);
   $("t_tae").textContent =
-    `Fórmula de la práctica (h = tasa de aciertos en la TLB = ${r.aciertos_tlb} / ${n} = ${numero(h)}):\n` +
+    `1. Teoría de la materia (clase 4.2, diapositiva 41), con p = tasa de fallos de página = ${r.fallos_pagina} / ${n} = ${numero(p)}:\n` +
+    `  EAT = (1 − p) × t mem + p × t servicio del fallo\n` +
+    `      = ${numero(1 - p)} × ${numero(r.t_mem)} + ${numero(p)} × ${numero(r.t_fallo)}\n` +
+    `      = ${numero(r.tae_clase)} ns\n\n` +
+    `2. Con la TLB (h = tasa de aciertos en la TLB = ${r.aciertos_tlb} / ${n} = ${numero(h)}):\n` +
     `  TAE = h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem)\n` +
     `      = ${numero(h)} × (${numero(r.t_tlb)} + ${numero(r.t_mem)}) + ${numero(1 - h)} × (${numero(r.t_tlb)} + 2 × ${numero(r.t_mem)})\n` +
     `      = ${numero(r.tae_formula)} ns\n\n` +
-    `Simulado (promedio de los tiempos de cada acceso, con los fallos de página):\n` +
+    `3. Simulado (promedio de lo que costó cada acceso: TLB, tabla de páginas y fallos):\n` +
     `  TAE = (${tiempos.join(" + ")}) / ${n} = ${numero(suma)} / ${n} = ${numero(r.tae_simulado)} ns\n\n` +
-    (r.fallos_pagina
-      ? `La diferencia viene de los ${r.fallos_pagina} fallos de página (${numero(r.t_fallo)} ns cada uno): la fórmula no los cuenta.`
-      : "Sin fallos de página, los dos dan lo mismo.");
+    `La 1 solo mira los fallos de página (sin TLB); la 2 solo mira la TLB (sin fallos de página); la 3 junta las dos cosas.`;
 }
 
 function irAT(j) {
