@@ -5,7 +5,6 @@ from memsim.ejemplos import EJEMPLOS
 from memsim.metricas import calcular_metricas
 from memsim.motor import Motor
 from memsim.programa import ESTRATEGIAS, crear_estrategia
-from memsim.salidas import describir_evento
 from memsim.trabajo import Trabajo
 
 
@@ -135,7 +134,6 @@ def _evento_a_dict(evento):
         "tipo": evento.tipo.name,
         "trabajo": evento.trabajo,
         "particion": evento.particion,
-        "texto": describir_evento(evento, evento.trabajo),
         "tabla": _tabla_a_lista(evento.tabla) if evento.tabla is not None else None,
         "huecos": _tabla_a_lista(evento.huecos) if evento.huecos is not None else None,
     }

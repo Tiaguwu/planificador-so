@@ -481,7 +481,7 @@ function cargarEjemplo(indice) {
   $("conclusion").hidden = false;
   $("conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}: ${escapar(ejemplo.caracteristica)}</strong>
     <span>${escapar(ejemplo.conclusion)}</span>
-    <span class="nota">Probá las otras estrategias con el selector de arriba o en Comparar estrategias.</span>
+    <span class="nota">Gana ${escapar(ejemplo.ganadora)}. Probá las otras estrategias con el selector de arriba o en Comparar estrategias.</span>
     <button class="chico" id="cerrarEjemplo" aria-label="Cerrar el ejemplo">✕</button></div>`;
   $("cerrarEjemplo").addEventListener("click", ocultarConclusion);
 }

@@ -35,7 +35,7 @@ def test_las_referencias_pueden_venir_como_lista():
     lista = simular({"referencias": [1, "2w", 3], "marcos": 2, "algoritmo": "LRU"})
 
     assert texto == lista
-    assert texto["referencias"][1] == {"pagina": 2, "escritura": True}
+    assert (texto["pasos"][1]["pagina"], texto["pasos"][1]["escritura"]) == (2, True)
 
 
 @pytest.mark.parametrize("datos, campo", [

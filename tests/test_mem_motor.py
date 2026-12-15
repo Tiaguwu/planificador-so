@@ -72,7 +72,7 @@ def test_trabajo_mas_grande_que_la_memoria():
 
 
 def test_historial_del_escenario_2():
-    from memsim.motor import EstadoTrabajo, TipoTarea
+    from memsim.motor import EstadoTrabajo
 
     trabajos = [Trabajo("A", 0, 3, 60), Trabajo("B", 1, 2, 50)]
     motor = Motor(trabajos, FirstFit(), 100, seleccion=1, carga=2, liberacion=1)

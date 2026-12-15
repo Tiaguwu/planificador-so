@@ -5,7 +5,7 @@ from vmsim.accesos import simular_accesos
 from vmsim.direcciones import bits_desplazamiento, leer_direcciones
 from vmsim.ejemplos import EJEMPLOS, EJEMPLOS_TRADUCCION
 from vmsim.tlb import POLITICAS
-from vmsim.modelo import Referencia, leer_referencias
+from vmsim.modelo import leer_referencias
 
 ALGORITMOS = {
     "OPTIMO": ("Óptimo", algoritmos.optimo),
@@ -32,7 +32,6 @@ def simular(datos):
         "algoritmo": clave,
         "nombre": nombre,
         "marcos": marcos,
-        "referencias": [_referencia_a_dict(r) for r in referencias],
         "pasos": [_paso_a_dict(p) for p in resultado.pasos],
         **_indicadores(resultado),
     }
@@ -180,10 +179,6 @@ def _leer_algoritmo(datos):
 
 
 # ---------- A JSON ----------
-
-def _referencia_a_dict(referencia: Referencia):
-    return {"pagina": referencia.pagina, "escritura": referencia.escritura}
-
 
 def _paso_a_dict(paso):
     return {

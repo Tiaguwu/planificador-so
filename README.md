@@ -38,12 +38,12 @@ python -m simuladores
 
 Abrí http://127.0.0.1:5000 en el navegador: la portada tiene un enlace a cada simulador. Con `Ctrl+C` se detiene el servidor.
 
-Las páginas recalculan todo apenas cambiás un dato. Además:
+Las cuatro páginas siguen el mismo esquema:
 
-- muestran un gráfico del resultado;
-- permiten reproducir la simulación paso a paso;
-- comparan todas las políticas con los mismos datos;
-- traen **ejemplos** para mostrar en clase cuándo conviene cada política (en memoria y en disco).
+- **Arriba**, el algoritmo y una línea con los datos; **Editar datos** abre el editor. Recalculan apenas cambiás algo.
+- **Simulación** arranca en el paso 0 y avanza con **Siguiente** o las flechas ← →. A la izquierda se ve el estado (la CPU y las colas, la memoria, los marcos o el disco); a la derecha, qué pasa en ese paso y **por qué** el algoritmo decidió eso. Debajo va el gráfico completo (Gantt, mapa de memoria, tabla de marcos o recorrido del brazo), con el futuro atenuado; un clic en una columna lleva a ese paso.
+- **Resultados** muestra los indicadores, y **Comparar** corre todos los algoritmos con los mismos datos.
+- **Ejemplos** (en memoria, memoria virtual y disco): casos preparados para mostrar en clase cuándo conviene cada algoritmo.
 
 schedsim y memsim también tienen el **programa de terminal** que pide la consigna.
 
@@ -108,7 +108,7 @@ Junto al archivo de entrada se generan:
   - **de la tanda:** TRt y TMRt;
   - **de la CPU:** tiempo desocupada, usada por el SO y usada por los procesos, en ticks y en porcentaje de TRt.
 
-La página muestra además el diagrama de Gantt y el estado de la CPU y de cada proceso en cada tick.
+La página muestra además, en cada tick, la cola de listos en orden (con el dato que usa la política: prioridad, ráfaga o lo que falta), los bloqueados y el porqué de cada elección, junto con el diagrama de Gantt.
 
 ### Criterios de la simulación
 
@@ -187,11 +187,7 @@ C,2,4,30
   - el tiempo de retorno de cada trabajo;
   - de la tanda, el tiempo de retorno, el tiempo medio de retorno y el índice de fragmentación externa.
 
-La página muestra además:
-- el mapa de la memoria en el tiempo;
-- la tabla de particiones y la cola de espera en cada tick;
-- el diagrama de Gantt;
-- la comparación de las cuatro estrategias, donde ★ marca la menor fragmentación y ◆ el menor TMRt.
+La página muestra además, en cada tick, la memoria como una barra (particiones, huecos y lo que le falta a cada trabajo), la cola de espera, por qué la estrategia eligió ese hueco y por qué espera el primero de la cola (fragmentación externa, memoria llena, orden FIFO). Debajo va el mapa de la memoria en el tiempo, y Comparar marca la mejor estrategia.
 
 ### Ejemplos
 
@@ -204,7 +200,7 @@ El selector **Ejemplos** carga cuatro tandas de características distintas, como
 | 3 | dos huecos iguales: importa cuál se elige | Next-fit |
 | 4 | un trabajo grande que necesita la memoria sin cortes | Worst-fit |
 
-Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y la página arranca así. Si se cargan tiempos mayores que 0, el mapa muestra rayada la parte de cada partición que el SO está cargando (C) o liberando (L), y sólida la duración del trabajo.
+Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y la página arranca así. Si se cargan tiempos mayores que 0, la barra y el mapa muestran rayada la parte de cada partición que el SO está cargando o liberando.
 
 ### Criterios de la simulación
 
@@ -226,7 +222,7 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
 
 ## vmsim: memoria virtual
 
-Simula la memoria virtual de un proceso con una cantidad fija de marcos, en dos pestañas: **reemplazo de páginas** y **traducción de direcciones con TLB**. Solo tiene interfaz web.
+Simula la memoria virtual de un proceso con una cantidad fija de marcos, en dos modos que se eligen arriba: **reemplazo de páginas** y **traducción de direcciones con TLB**. Solo tiene interfaz web.
 
 ### Datos
 
@@ -236,10 +232,10 @@ Simula la memoria virtual de un proceso con una cantidad fija de marcos, en dos 
 
 ### Salidas
 
-- **La tabla de la práctica:** una columna por referencia y una fila por marco, con la página que entra resaltada, F en cada fallo y la víctima debajo (↓ si se escribe en disco). En los relojes se ven también los bits (* = R en 1, m = M en 1) y el puntero (▸).
-- **Indicadores:** fallos de página, reemplazos, tasa de fallos y escrituras a disco.
-- **Paso a paso** (botones o flechas ← →): qué pasó en cada referencia y **por qué salió esa víctima**. Por ejemplo, en FIFO cuándo entró cada página, en LRU cuándo se usó por última vez, en el Óptimo cuándo se vuelve a usar y, en los relojes, cada marco que miró el puntero y qué hizo con sus bits.
-- **Comparación** de los cinco algoritmos y una **curva de fallos según la cantidad de marcos**, que avisa si aparece la anomalía de Belady.
+- **Los marcos**, uno por tarjeta, con el dato que usa el algoritmo para elegir la víctima: en FIFO cuándo entró cada página, en LRU cuándo se usó por última vez, en el Óptimo cuándo se vuelve a usar y, en los relojes, los bits R y M y el puntero. En cada fallo con reemplazo, **por qué salió esa víctima**.
+- **La tabla de la práctica:** una columna por referencia y una fila por marco, con la página que entra resaltada, F en cada fallo y la víctima debajo (↓ si se escribe en disco). En los relojes, * = R en 1, m = M en 1 y ▸ = puntero.
+- **Resultados:** fallos de página, reemplazos, tasa de fallos y escrituras a disco.
+- **Comparar:** los cinco algoritmos y una **curva de fallos según la cantidad de marcos**, que avisa si aparece la anomalía de Belady.
 
 ### Ejemplos
 
@@ -254,11 +250,11 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 | Anomalía de Belady | — | FIFO hace 9 fallos con 3 marcos y 10 con 4 |
 | Cadena de la clase | — | la de la teoría (diapositiva 48): FIFO con 3 marcos hace 15 fallos; es la que trae la página por defecto |
 
-### Traducción de direcciones (pestaña TLB)
+### Traducción de direcciones con TLB
 
 - **Datos:** direcciones lógicas (en decimal, `0x` hexa o `0b` binario; `w` al final si es escritura), tamaño de página, marcos y algoritmo de reemplazo, entradas de la TLB y su reemplazo (FIFO o LRU), y los tiempos de TLB, memoria y fallo de página.
 - **Paginación por demanda:** la memoria arranca vacía; las páginas de las direcciones forman una cadena de referencias que decide el algoritmo de reemplazo elegido.
-- **Cada acceso, paso a paso:** la dirección en binario partida en página y desplazamiento, acierto o fallo en la TLB, fallo de página, marco, dirección física (el desplazamiento pasa igual), tiempo y qué entró o salió de la TLB y de la memoria, con el estado de la TLB y de los marcos.
+- **Cada acceso, paso a paso:** el camino de la dirección: sus bits partidos en página y desplazamiento, la TLB (acierto o fallo), la memoria (si la página está o hay fallo de página) y la dirección física (el desplazamiento pasa igual), con el tiempo y qué entró o salió de la TLB y de la memoria.
 - **Costo de cada acceso** (primero se consulta la TLB): acierto = t TLB + t memoria; fallo de TLB = t TLB + 2 × t memoria; fallo de página = además, el tiempo de fallo.
 - **Invalidación:** si una página sale de memoria, su entrada en la TLB se borra.
 - **TAE, con las cuentas escritas:** el de la teoría de la materia, (1 − p) × t mem + p × t fallo, con p = tasa de fallos de página; el de la TLB, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con h = tasa de aciertos; y el simulado, el promedio de lo que costó cada acceso, que junta las dos cosas.
@@ -296,12 +292,9 @@ Las cadenas y los parámetros se recuerdan en el navegador y se pueden guardar y
 
 ### Salidas
 
-- **Recorrido:**
-  - la cadena simulada, la estrategia y las sublistas;
-  - el gráfico del recorrido del brazo;
-  - el orden de atención, con la distancia de cada movimiento y la distancia total (dt).
-- **Tiempos:** rr = 30.000 / VR, tt1B = TT1S × TB y taT = st + rr + tt. Se muestra la cuenta y cuántos STM y rr se consideraron.
-- **Comparación:** los nueve algoritmos con los mismos datos.
+- **Simulación**, por pasos: una regla con las pistas, el brazo que se mueve, las peticiones pendientes (con su distancia al brazo) y las atendidas, y **por qué va a esa pista** (distancias en SSTF, sentido del barrido, sublistas que esperan, ida al extremo o salto). Debajo, el gráfico del recorrido del brazo.
+- **Tiempos:** rr = 30.000 / VR, tt1B = TT1S × TB y taT = st + rr + tt, con la cuenta, cuántos STM y rr se consideraron y el orden de atención con la distancia de cada movimiento y la total (dt).
+- **Comparar:** los nueve algoritmos con los mismos datos.
 
 ### Modelos de seek
 
@@ -374,7 +367,7 @@ El proyecto se desarrolló con TDD. Los escenarios se calcularon a mano, o con e
 
 - **schedsim:** si la llegada de un proceso interrumpe al que corre para hacer el TIP.
 - **memsim:** la definición del índice de fragmentación externa y el formato JSON común.
-- **vmsim:** los detalles del Reloj y del Reloj mejorado (por ejemplo, si el puntero avanza al cargar en un marco vacío) y si los fallos con marcos vacíos cuentan como fallos.
+- **vmsim:** los detalles del Reloj y del Reloj mejorado (por ejemplo, si el puntero avanza al cargar en un marco vacío y si, al buscar la víctima, se ponen en 0 los bits R de las páginas que se saltean) y si los fallos con marcos vacíos cuentan como fallos.
 - **discosim:**
   - si las pistas van de 0 a TP;
   - el modelo de tiempo de la consigna, en el que la distancia no influye en el taT;
