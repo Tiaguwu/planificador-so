@@ -15,6 +15,8 @@ Simuladores para la materia Sistemas Operativos, pensados para usar en clase. La
 - Flask, para las páginas web
 - pytest, para correr los tests
 
+Las animaciones usan [anime.js](https://animejs.com/) (licencia MIT), que viene incluida en `src/simuladores/static/vendor/`: no hace falta instalarla ni tener internet.
+
 ## Instalación
 
 Desde la carpeta del proyecto:

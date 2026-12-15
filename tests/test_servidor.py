@@ -14,7 +14,7 @@ def test_la_pagina_de_planificacion(cliente):
     respuesta = cliente.get("/planificacion/")
 
     assert respuesta.status_code == 200
-    assert b"schedsim" in respuesta.data
+    assert "Planificación de procesos".encode() in respuesta.data
 
 
 def test_simular_devuelve_el_resultado(cliente):

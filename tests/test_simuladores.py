@@ -59,3 +59,17 @@ def test_memoria_datos_invalidos(cliente):
 def test_memoria_comparar_y_trabajos(cliente):
     assert len(cliente.post("/memoria/api/comparar", json=MEMORIA).get_json()["comparacion"]) == 4
     assert cliente.post("/memoria/api/trabajos", json={"trabajos": "A,0,3,60"}).status_code == 200
+
+
+def test_el_servidor_entrega_anime_js_para_las_animaciones(cliente):
+    respuesta = cliente.get("/static/vendor/anime.esm.min.js")
+
+    assert respuesta.status_code == 200
+    assert b"createTimeline" in respuesta.data
+
+
+def test_anime_js_viene_con_su_licencia(cliente):
+    respuesta = cliente.get("/static/vendor/anime-LICENSE.txt")
+
+    assert respuesta.status_code == 200
+    assert b"MIT" in respuesta.data

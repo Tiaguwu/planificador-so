@@ -163,6 +163,12 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .fila-comp .mejor { color: var(--acento); font-size: .85rem; margin-left: 6px; }
 @media (max-width: 640px) { .fila-comp { grid-template-columns: 1fr; gap: 4px; } .fila-comp .valor { text-align: left; } }
 
+#detalle li { transition: color .2s; }
+.quantum { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.quantum i { width: 14px; height: 6px; border-radius: 3px; background: var(--linea); overflow: hidden; position: relative; }
+.quantum i.usado { background: var(--tinta); }
+.quantum i.ahora b { position: absolute; inset: 0; background: var(--tinta); transform-origin: left; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -228,7 +234,7 @@ C,2,1,1,0,10</textarea>
 <main>
   <div id="vistaSimulacion">
     <div class="simulacion">
-      <section class="panel escenario" aria-label="Estado del sistema en este instante">
+      <section class="panel escenario" id="escenario" aria-label="Estado del sistema en este instante">
         <div class="zona cpu"><span><b>Procesador</b>quién usa la CPU</span><div class="lugar" id="zonaCpu" data-vacio="Libre: no hay nadie para ejecutar"></div></div>
         <div class="zona cola"><span><b>Listos</b>en orden de llegada a la cola</span><div class="lugar" id="zonaListos" data-vacio="Nadie esperando"></div></div>
         <div class="zona"><span><b>Bloqueados</b>esperando su E/S</span><div class="lugar" id="zonaBloqueados" data-vacio="Nadie en E/S"></div></div>
@@ -284,7 +290,9 @@ C,2,1,1,0,10</textarea>
   </div>
 </main>
 
-<script>
+<script type="module">
+import { animate, createTimeline } from "../static/vendor/anime.esm.min.js";
+
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COLORES = ["#2e7dd7", "#d9622b", "#2e9e6a", "#8e5bd0", "#b8921a", "#d04e8a", "#1c9aa6", "#7a7f2e"];
@@ -461,13 +469,21 @@ function rafagaTexto(i, r) {
 function dibujarEscenario(animar) {
   const r = resultado.historial[t];
   const viejas = {};
-  if (animar) document.querySelectorAll("[data-ficha]").forEach((f) => { viejas[f.dataset.ficha] = f.getBoundingClientRect(); });
+  if (animar) document.querySelectorAll("#escenario [data-ficha]").forEach((f) => { viejas[f.dataset.ficha] = f.getBoundingClientRect(); });
 
   const corre = r.cpu === "PROCESO" ? indiceDe(r.pid) : -1;
   let cpu = "";
-  if (corre >= 0) cpu = ficha(corre, `ejecutando su ${rafagaTexto(corre, r)}`, `le ${r.restantes[corre] === 1 ? "queda" : "quedan"} ${r.restantes[corre]}`);
+  if (corre >= 0) {
+    let cuanto = `le ${r.restantes[corre] === 1 ? "queda" : "quedan"} ${r.restantes[corre]}`;
+    if (datosUsados.politica === "c") {
+      const q = datosUsados.quantum;
+      cuanto += `<span class="quantum" title="Quantum: va por el ${r.ticks_en_cpu + 1} de ${q}">` +
+        Array.from({ length: q }, (_, k) => k < r.ticks_en_cpu ? '<i class="usado"></i>' : k === r.ticks_en_cpu ? '<i class="ahora"><b></b></i>' : "<i></i>").join("") + "</span>";
+    }
+    cpu = ficha(corre, `ejecutando su ${rafagaTexto(corre, r)}`, cuanto);
+  }
   if (r.cpu === "SO") {
-    cpu = `<span class="ficha so"><span class="inicial">SO</span><span class="que">el sistema operativo</span><span class="cuanto">${r.tarea}: ${TAREAS[r.tarea]} ${escapar(nombreDe(r.pid))}</span></span>`;
+    cpu = `<span class="ficha so" data-ficha="SO"><span class="inicial">SO</span><span class="que">el sistema operativo</span><span class="cuanto">${r.tarea}: ${TAREAS[r.tarea]} ${escapar(nombreDe(r.pid))}</span></span>`;
     // El proceso interrumpido por un TIP sigue figurando como ejecutando: se lo muestra al lado
     resultado.procesos.forEach((p, j) => {
       if (r.estados[j] === "EJECUTANDO") cpu += ficha(j, "interrumpido por el SO", `le ${r.restantes[j] === 1 ? "queda" : "quedan"} ${r.restantes[j]}`);
@@ -489,17 +505,18 @@ function dibujarEscenario(animar) {
   }).join("");
   $("zonaTerminados").innerHTML = conEstado("TERMINADO").map((i) => ficha(i, "terminó", "")).join("");
 
-  if (animar && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.querySelectorAll("[data-ficha]").forEach((f) => {
+  // Para la animación: cuánto se movió cada ficha y cuáles aparecieron
+  const cambios = { movidas: [], nuevas: [] };
+  if (animar) {
+    document.querySelectorAll("#escenario [data-ficha]").forEach((f) => {
       const antes = viejas[f.dataset.ficha];
-      if (!antes) return;
+      if (!antes) { cambios.nuevas.push(f); return; }
       const ahora = f.getBoundingClientRect();
-      const dx = antes.left - ahora.left;
-      const dy = antes.top - ahora.top;
-      if (!dx && !dy) return;
-      f.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
+      const dx = antes.left - ahora.left, dy = antes.top - ahora.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) cambios.movidas.push({ el: f, dx, dy });
     });
   }
+  return cambios;
 }
 
 // El dato que usa el algoritmo para elegir, al lado de cada proceso listo
@@ -589,7 +606,7 @@ function dibujarExplicacion() {
   $("titulo").textContent = titulo;
 
   const eventos = resultado.eventos.filter((e) => e.tick === t);
-  let html = eventos.length ? `<ul>${eventos.map((e) => `<li>${escapar(fraseEvento(e))}</li>`).join("")}</ul>` : "";
+  let html = eventos.length ? `<ul>${eventos.map((e) => `<li data-proceso="${escapar(e.nombre)}">${escapar(fraseEvento(e))}</li>`).join("")}</ul>` : "";
 
   const interrumpido = resultado.procesos.findIndex((p, j) => r.cpu === "SO" && r.estados[j] === "EJECUTANDO");
   if (interrumpido >= 0 && r.tarea === "TIP") {
@@ -657,13 +674,58 @@ function marcarGantt() {
 
 // ---------- Navegación ----------
 
+let animacion = null;
+const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function irA(nuevo, { animar = true } = {}) {
   if (!resultado) return;
-  t = Math.max(0, Math.min(nuevo, resultado.historial.length - 1));
+  // Si el paso anterior todavía se está animando, se termina de golpe (apretar Siguiente rápido no espera)
+  if (animacion) { animacion.complete(); animacion = null; }
+  const destino = Math.max(0, Math.min(nuevo, resultado.historial.length - 1));
+  const adelante = destino === t + 1;
+  t = destino;
   $("tick").value = t;
-  dibujarEscenario(animar);
+  const mover = animar && !sinMovimiento();
+  const cambios = dibujarEscenario(mover);
   dibujarExplicacion();
   marcarGantt();
+  if (mover) animacion = adelante ? animarPaso(cambios) : animarSalto(cambios);
+}
+
+// Hacia adelante: los eventos del instante, de a uno y en su orden (el de la consigna),
+// cada uno con su renglón de la explicación; al final se pinta la columna del Gantt.
+function animarPaso({ movidas, nuevas }) {
+  const renglones = [...document.querySelectorAll("#detalle li[data-proceso]")];
+  const orden = [];
+  renglones.forEach((li) => { if (!orden.includes(li.dataset.proceso)) orden.push(li.dataset.proceso); });
+  const fases = Math.max(1, orden.length);
+  const paso = Math.min(300, 700 / fases);
+  const faseDe = (nombre) => { const k = orden.indexOf(nombre); return k < 0 ? fases - 1 : k; };
+
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: paso + 120 } });
+  renglones.forEach((li) => {
+    tl.add(li, { opacity: { from: 0.25, to: 1 }, translateX: { from: -8, to: 0 } }, faseDe(li.dataset.proceso) * paso);
+  });
+  movidas.forEach(({ el, dx, dy }) => {
+    tl.add(el, { translateX: { from: dx, to: 0 }, translateY: { from: dy, to: 0 } }, faseDe(el.dataset.ficha) * paso);
+  });
+  nuevas.forEach((el) => {
+    tl.add(el, { opacity: { from: 0, to: 1 }, scale: { from: 0.7, to: 1 } }, faseDe(el.dataset.ficha) * paso);
+  });
+  const fin = fases * paso;
+  const columna = document.querySelectorAll(`#gantt td[data-t="${t}"]`);
+  if (columna.length) tl.add(columna, { clipPath: { from: "inset(0% 100% 0% 0%)", to: "inset(0% 0% 0% 0%)" }, duration: 360, ease: "linear" }, Math.max(0, fin - paso));
+  const quantum = document.querySelector(".quantum .ahora b");
+  if (quantum) tl.add(quantum, { scaleX: { from: 0, to: 1 }, duration: 700, ease: "linear" }, 0);
+  return tl;
+}
+
+// Hacia atrás o saltando: todo se acomoda junto, rápido
+function animarSalto({ movidas, nuevas }) {
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 300 } });
+  movidas.forEach(({ el, dx, dy }) => tl.add(el, { translateX: { from: dx, to: 0 }, translateY: { from: dy, to: 0 } }, 0));
+  nuevas.forEach((el) => tl.add(el, { opacity: { from: 0, to: 1 } }, 0));
+  return tl;
 }
 
 function reproducir() {
@@ -673,7 +735,7 @@ function reproducir() {
   temporizador = setInterval(() => {
     if (t >= resultado.historial.length - 1) return detener();
     irA(t + 1);
-  }, 1100);
+  }, 1400);
 }
 
 function detener() {
