@@ -3,300 +3,376 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>schedsim · Simulador de planificación</title>
+<title>Planificación de procesos · Simuladores de SO</title>
 <style>
 :root {
-  --bg: #f3f5f8; --panel: #ffffff; --sunk: #e8ecf1; --line: #cfd6df;
-  --fg: #19222c; --muted: #5b6876; --accent: #b85f00; --error: #b3372f;
-  --listo: #f2d398; --bloqueado: #9aa6b2; --so: #4a5563;
-  --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --fondo: #f3f5f8; --superficie: #ffffff; --hundido: #eaeef3; --linea: #d9dfe6;
+  --tinta: #15202b; --suave: #5e6b78; --acento: #1f6feb; --error: #b42318;
+  --so: #8a96a3; --libre: #e3e8ee;
+  --radio: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12171d; --panel: #1a2129; --sunk: #232c36; --line: #34414e;
-    --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; --error: #ef7a70;
-    --listo: #6b5426; --bloqueado: #55616d; --so: #a7b1bc;
+    --fondo: #0f1720; --superficie: #17212b; --hundido: #1e2a36; --linea: #2a3642;
+    --tinta: #e6edf3; --suave: #93a1af; --acento: #5aa2ff; --error: #ff8a80;
+    --so: #66727f; --libre: #222e3a;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg);
-       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 24px; }
-header h1 { margin: 0; font-size: 1.4rem; }
-header a { color: var(--muted); font-size: .85rem; }
-header p { margin: 2px 0 0; color: var(--muted); }
-main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 20px; }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
-h2 { margin: 0; font-size: 1.05rem; }
-.nota { color: var(--muted); font-size: .85rem; margin: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fondo); color: var(--tinta);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.num { font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--linea); background: var(--superficie); border-radius: 8px; padding: 7px 14px; }
+button:hover { border-color: var(--acento); }
+button:disabled { opacity: .35; cursor: default; border-color: var(--linea); }
+button.principal { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+input, select { background: var(--superficie); border: 1px solid var(--linea); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+input[type="number"] { width: 4.5em; }
 
-/* Formulario */
-.formulario { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; }
-@media (max-width: 760px) { .formulario { grid-template-columns: 1fr; } }
-label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
-textarea, input, select {
-  font: inherit; font-family: var(--mono); font-size: .9rem; color: var(--fg);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
-}
-textarea { min-height: 150px; resize: vertical; }
-.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; }
-.campos .ancho { grid-column: 1 / -1; }
-input:disabled { opacity: .45; }
-#error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
+/* ---------- Cabecera ---------- */
+header { background: var(--superficie); border-bottom: 1px solid var(--linea); }
+.barra-superior { max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.barra-superior a { color: var(--suave); text-decoration: none; font-size: .9rem; }
+.barra-superior a:hover { color: var(--acento); }
+h1 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -.01em; flex: 1 1 auto; }
+.politica { display: flex; align-items: center; gap: 8px; color: var(--suave); }
+.politica select { font-weight: 600; color: var(--tinta); }
+.resumen { max-width: 1240px; margin: 0 auto; padding: 0 24px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--suave); font-size: .92rem; }
+.resumen .fichas { display: flex; flex-wrap: wrap; gap: 6px; }
+.resumen .ficha-dato { display: inline-flex; align-items: center; gap: 6px; background: var(--hundido); border-radius: 999px; padding: 2px 10px 2px 4px; color: var(--tinta); }
+.punto { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-size: .7rem; font-weight: 700; }
+#error { color: var(--error); font-weight: 600; max-width: 1240px; margin: 0 auto; padding: 0 24px; }
 
-/* Pestañas y editor */
-.pestanas { display: flex; gap: 6px; }
-.pestana { padding: 5px 12px; }
-.pestana[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-table.editor { border-collapse: collapse; width: 100%; font-size: .88rem; }
-table.editor th { text-align: left; color: var(--muted); font-weight: 400; font-size: .78rem; padding: 4px 6px; }
-table.editor td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
-table.editor input { width: 5.5em; padding: 4px 6px; }
-table.editor input.nombre { width: 7em; }
+/* ---------- Editor (se abre con "Editar datos") ---------- */
+.editor { max-width: 1240px; margin: 0 auto; padding: 4px 24px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+@media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
+.editor h2 { font-size: 1rem; margin: 0 0 8px; }
+.editor table { border-collapse: collapse; width: 100%; }
+.editor th { text-align: left; font-weight: 500; color: var(--suave); font-size: .85rem; padding: 4px 6px; }
+.editor td { padding: 6px; border-top: 1px solid var(--linea); vertical-align: top; }
+.editor input.nombre { width: 4em; font-weight: 600; }
 .rafagas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rafaga { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 2px 4px 2px 8px; font-size: .78rem; }
-.rafaga.cpu { background: var(--sunk); }
-.rafaga.es { background: repeating-linear-gradient(45deg, var(--sunk) 0 4px, transparent 4px 8px); border: 1px dashed var(--line); }
+.rafaga { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: var(--suave); }
 .rafaga input { width: 3.6em; }
-button.chico { padding: 2px 8px; font-size: .8rem; }
+.rafaga.es { border-left: 2px dotted var(--linea); padding-left: 6px; }
+button.chico { padding: 3px 9px; font-size: .85rem; }
+.pestanitas { display: flex; gap: 4px; margin-bottom: 8px; }
+.pestanitas button[aria-selected="true"] { border-color: var(--acento); color: var(--acento); font-weight: 600; }
+textarea { width: 100%; min-height: 130px; font: .9rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--tinta);
+           background: var(--superficie); border: 1px solid var(--linea); border-radius: 8px; padding: 8px; }
+.tiempos { display: grid; gap: 12px; align-content: start; }
+.tiempos label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
+.tiempos label small { grid-column: 1 / -1; color: var(--suave); font-size: .8rem; }
+.nota { color: var(--suave); font-size: .85rem; margin: 6px 0 0; }
 
-/* Reproducción */
-.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
-         background: var(--bg); color: var(--fg); cursor: pointer; }
-button:hover { border-color: var(--accent); }
-#tick { flex: 1 1 200px; }
-#tickTexto { font-family: var(--mono); min-width: 7ch; }
+/* ---------- Pestañas principales ---------- */
+nav.vistas { max-width: 1240px; margin: 18px auto 0; padding: 0 24px; display: flex; gap: 4px; }
+nav.vistas button { border: none; background: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--suave); font-weight: 550; }
+nav.vistas button[aria-selected="true"] { color: var(--tinta); border-bottom-color: var(--acento); }
+main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 40px; }
+.panel { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); }
 
-/* Gantt */
-.gantt-caja { overflow-x: auto; }
-table.gantt { border-collapse: collapse; font-family: var(--mono); font-size: .75rem; }
-table.gantt th, table.gantt td { padding: 0; text-align: center; }
-table.gantt th.fila { text-align: right; padding-right: 8px; white-space: nowrap; font-weight: 600; }
-table.gantt thead th { color: var(--muted); font-weight: 400; min-width: 22px; height: 18px; }
-table.gantt td { width: 22px; min-width: 22px; height: 24px; border: 1px solid var(--panel); }
-table.gantt td.futuro { visibility: hidden; }
-table.gantt .actual { outline: 2px solid var(--accent); outline-offset: -2px; }
-td.listo { background: var(--listo); }
-td.bloqueado { background: repeating-linear-gradient(45deg, var(--bloqueado) 0 3px, transparent 3px 6px); }
-td.so { background: var(--so); color: var(--panel); font-weight: 600; }
-.leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); }
-.leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+/* ---------- Simulación: escenario + explicación ---------- */
+.simulacion { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; }
+@media (max-width: 900px) { .simulacion { grid-template-columns: 1fr; } }
+.escenario { padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.par .zona { grid-template-columns: 6.5em minmax(0, 1fr); }
+@media (max-width: 640px) { .par { grid-template-columns: 1fr; } .zona { grid-template-columns: 1fr; } }
+.zona { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); align-items: center; gap: 12px; }
+.zona > span { color: var(--suave); font-size: .92rem; }
+.zona > span b { display: block; color: var(--tinta); font-weight: 600; font-size: 1rem; }
+.lugar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 50px; padding: 5px 8px; border-radius: 12px; background: var(--hundido); }
+.lugar:empty::after { content: attr(data-vacio); color: var(--suave); font-size: .88rem; }
+.cpu .lugar { background: transparent; border: 2px solid var(--tinta); min-height: 66px; padding: 8px 12px; }
+.cola .lugar { position: relative; }
+.ficha { display: inline-grid; grid-template-columns: auto auto; align-items: center; gap: 0 8px; padding: 6px 12px 6px 6px; border-radius: 10px;
+         background: var(--superficie); border: 1px solid var(--linea); box-shadow: 0 1px 0 var(--linea); will-change: transform; }
+.ficha .inicial { grid-row: span 2; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 1.05rem; }
+.ficha .que { font-size: .78rem; color: var(--suave); line-height: 1.2; }
+.ficha .cuanto { font-size: .9rem; font-weight: 600; line-height: 1.2; }
+.cpu .ficha { padding: 8px 16px 8px 8px; }
+.cpu .ficha .inicial { width: 44px; height: 44px; font-size: 1.3rem; }
+.ficha.so { border-style: dashed; }
+.ficha.so .inicial { background: var(--so); }
+.orden { font-size: .78rem; color: var(--suave); margin-left: auto; }
 
-/* Estado en el tick actual */
-.estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-.dato { background: var(--sunk); border-radius: 8px; padding: 8px 10px; font-size: .88rem; }
-.dato b { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.explicacion { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.reloj { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--suave); font-size: .9rem; }
+.reloj b { font-size: 1.9rem; color: var(--tinta); font-weight: 650; letter-spacing: -.02em; }
+.explicacion h2 { margin: 0; font-size: 1.2rem; line-height: 1.3; }
+.explicacion p { margin: 0; }
+.explicacion ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.porque { background: var(--hundido); border-radius: 8px; padding: 10px 12px; }
+.porque strong { display: block; margin-bottom: 2px; }
+.navegacion { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.navegacion .principal { flex: 1 1 auto; }
 
-/* Tablas de resultados */
-.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
-table.datos { border-collapse: collapse; width: 100%; font-size: .9rem; }
-table.datos th, table.datos td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
-table.datos th:first-child, table.datos td:first-child { text-align: left; }
-table.datos th { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
-table.datos td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* ---------- Gantt ---------- */
+.gantt-panel { margin-top: 16px; padding: 16px 20px 14px; }
+.gantt-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+.gantt-cabeza h2 { margin: 0; font-size: 1rem; flex: 1 1 auto; }
+.gantt-caja { overflow-x: auto; padding-bottom: 4px; }
+table.gantt { border-collapse: separate; border-spacing: 2px; }
+table.gantt th { font-weight: 500; color: var(--suave); font-size: .78rem; padding: 0 6px 0 0; text-align: right; white-space: nowrap; }
+table.gantt thead th { text-align: center; padding: 0; cursor: pointer; }
+table.gantt td { width: 26px; min-width: 26px; height: 26px; border-radius: 4px; background: transparent; cursor: pointer;
+                 font-size: .62rem; font-weight: 700; color: #fff; text-align: center; transition: opacity .25s; }
+table.gantt td.libre { background: var(--libre); }
+table.gantt td.so { background: var(--so); }
+table.gantt td.bloqueado { background: repeating-linear-gradient(135deg, var(--so) 0 2px, transparent 2px 6px); }
+table.gantt .futuro { opacity: .12; }
+table.gantt .ahora { box-shadow: 0 0 0 2px var(--tinta); }
+table.gantt thead th.ahora { box-shadow: none; color: var(--tinta); font-weight: 700; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--suave); font-size: .82rem; margin-top: 8px; }
+.leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 
-/* Eventos */
-#eventos { position: relative; font-family: var(--mono); font-size: .82rem; max-height: 320px; overflow-y: auto;
-           background: var(--sunk); border-radius: 8px; padding: 8px 10px; margin: 0; white-space: pre; }
-#eventos .linea.pasado { color: var(--muted); }
-#eventos .linea.ahora { color: var(--accent); font-weight: 600; }
-#eventos .linea.futuro { display: none; }
+/* ---------- Resultados y comparación ---------- */
+.resultados { display: grid; gap: 16px; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tarjeta { padding: 14px 16px; display: grid; gap: 6px; }
+.tarjeta h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.tarjeta dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: .92rem; }
+.tarjeta dt { color: var(--suave); }
+.tarjeta dd { margin: 0; font-weight: 600; text-align: right; }
+.tanda { padding: 16px 20px; display: grid; gap: 14px; }
+.grandes { display: flex; flex-wrap: wrap; gap: 28px; }
+.grandes div { display: grid; }
+.grandes b { font-size: 1.8rem; font-weight: 650; letter-spacing: -.02em; }
+.grandes span { color: var(--suave); font-size: .88rem; }
+.uso { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--libre); }
+.uso span { display: block; height: 100%; }
+.eventos-panel { padding: 0 20px; }
+.eventos-panel summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+.eventos-panel ol { margin: 0 0 16px; padding-left: 0; list-style: none; display: grid; gap: 2px; max-height: 360px; overflow: auto; }
+.eventos-panel li { display: grid; grid-template-columns: 4em 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid var(--linea); font-size: .9rem; }
+.eventos-panel li span:first-child { color: var(--suave); }
+.comparar { padding: 20px; display: grid; gap: 14px; }
+.comparar h2 { margin: 0; font-size: 1.05rem; }
+.fila-comp { display: grid; grid-template-columns: 15em minmax(0, 1fr) 9em; align-items: center; gap: 14px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.fila-comp:hover { background: var(--hundido); }
+.fila-comp.elegida { background: var(--hundido); font-weight: 600; }
+.fila-comp .pista { height: 14px; border-radius: 7px; background: var(--libre); overflow: hidden; }
+.fila-comp .pista i { display: block; height: 100%; background: var(--so); border-radius: 7px; transition: width .4s; }
+.fila-comp.elegida .pista i { background: var(--acento); }
+.fila-comp .valor { text-align: right; }
+.fila-comp .mejor { color: var(--acento); font-size: .85rem; margin-left: 6px; }
+@media (max-width: 640px) { .fila-comp { grid-template-columns: 1fr; gap: 4px; } .fila-comp .valor { text-align: left; } }
 
-/* Comparación */
-.barra { display: grid; grid-template-columns: 15em minmax(0, 1fr) 11em; gap: 10px; align-items: center; font-size: .85rem; }
-@media (max-width: 760px) { .barra { grid-template-columns: 8em minmax(0, 1fr) 8em; } }
-.barra .pista { height: 14px; background: var(--sunk); border-radius: 3px; overflow: hidden; }
-.barra .pista i { display: block; height: 100%; background: var(--muted); }
-.barra.elegida { font-weight: 700; }
-.barra.elegida .pista i { background: var(--accent); }
-.barra span:last-child { font-family: var(--mono); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <a href="../">← Simuladores</a>
-  <h1>schedsim</h1>
-  <p>Simulador de planificación de procesos · monoprocesador · TIP, TFP y TCP</p>
-</header>
-
-<main>
-  <section>
-    <h2>Datos de la tanda</h2>
-    <div class="formulario">
-      <div style="display:grid;gap:8px;align-content:start;min-width:0">
-        <div class="pestanas" role="tablist">
-          <button class="pestana" id="pestanaEditor" role="tab" aria-selected="true">Editor</button>
-          <button class="pestana" id="pestanaTexto" role="tab" aria-selected="false">Formato txt</button>
-        </div>
-        <div id="modoEditor">
-          <div style="overflow-x:auto">
-            <table class="editor">
-              <thead><tr><th>Nombre</th><th>Arribo</th><th>Prioridad</th><th>Ráfagas (empieza y termina con CPU)</th><th></th></tr></thead>
-              <tbody id="filasEditor"></tbody>
-            </table>
-          </div>
-          <button id="agregarProceso" class="chico" style="margin-top:8px">+ Agregar proceso</button>
-        </div>
-        <div id="modoTexto" hidden>
-          <label>Una línea por proceso: nombre, arribo, ráfagas de CPU, duración CPU, duración E/S, prioridad
-            <textarea id="procesos" spellcheck="false">A,0,2,3,2,1
+  <div class="barra-superior">
+    <a href="../">← Simuladores</a>
+    <h1>Planificación de procesos</h1>
+    <label class="politica">Algoritmo
+      <select id="politica">
+        <option value="a">FCFS</option>
+        <option value="b">Prioridad externa</option>
+        <option value="c">Round Robin</option>
+        <option value="d">SPN</option>
+        <option value="e">SRTN</option>
+      </select>
+    </label>
+    <label class="politica" id="campoQuantum">Quantum <input id="quantum" type="number" min="1" value="2"></label>
+  </div>
+  <div class="resumen">
+    <div class="fichas" id="resumenProcesos"></div>
+    <span id="resumenTiempos"></span>
+    <button class="chico" id="editar" aria-expanded="false" aria-controls="editor">Editar datos</button>
+  </div>
+  <section class="editor" id="editor" hidden>
+    <div>
+      <div class="pestanitas" role="tablist">
+        <button class="chico" id="pestanaEditor" role="tab" aria-selected="true">Tabla</button>
+        <button class="chico" id="pestanaTexto" role="tab" aria-selected="false">Archivo de texto</button>
+      </div>
+      <div id="modoEditor">
+        <table>
+          <thead><tr><th>Proceso</th><th>Llega en</th><th>Prioridad</th><th>Ráfagas (empieza y termina con CPU)</th><th></th></tr></thead>
+          <tbody id="filasEditor"></tbody>
+        </table>
+        <button class="chico" id="agregarProceso" style="margin-top:8px">Agregar proceso</button>
+      </div>
+      <div id="modoTexto" hidden>
+        <textarea id="procesos" spellcheck="false" aria-label="Procesos en formato de texto">A,0,2,3,2,1
 B,1,1,4,0,50
 C,2,1,1,0,10</textarea>
-          </label>
-          <button id="pasarAlEditor" class="chico" style="margin-top:8px">Pasar al editor</button>
-          <p class="nota">En este formato todas las ráfagas de CPU de un proceso duran lo mismo, y todas sus E/S también.</p>
+        <p class="nota">Una línea por proceso: nombre, llegada, cantidad de ráfagas de CPU, duración de CPU, duración de E/S, prioridad.</p>
+        <button class="chico" id="pasarAlEditor">Pasar a la tabla</button>
+      </div>
+    </div>
+    <div class="tiempos">
+      <h2>Tiempos del sistema operativo</h2>
+      <label>TIP <input id="tip" type="number" min="0" value="0"><small>Tiempo para incorporar un proceso que llega</small></label>
+      <label>TCP <input id="tcp" type="number" min="0" value="0"><small>Tiempo de cada cambio de contexto (despacho)</small></label>
+      <label>TFP <input id="tfp" type="number" min="0" value="0"><small>Tiempo para finalizar un proceso</small></label>
+      <p class="nota">En 0, como en los ejercicios de la práctica. Subilos para ver cuánto tiempo de CPU se lleva el SO.</p>
+    </div>
+  </section>
+  <p id="error" role="alert"></p>
+</header>
+
+<nav class="vistas" role="tablist">
+  <button role="tab" id="verSimulacion" aria-selected="true">Simulación</button>
+  <button role="tab" id="verResultados" aria-selected="false">Resultados</button>
+  <button role="tab" id="verComparar" aria-selected="false">Comparar algoritmos</button>
+</nav>
+
+<main>
+  <div id="vistaSimulacion">
+    <div class="simulacion">
+      <section class="panel escenario" aria-label="Estado del sistema en este instante">
+        <div class="zona cpu"><span><b>Procesador</b>quién usa la CPU</span><div class="lugar" id="zonaCpu" data-vacio="Libre: no hay nadie para ejecutar"></div></div>
+        <div class="zona cola"><span><b>Listos</b>en orden de llegada a la cola</span><div class="lugar" id="zonaListos" data-vacio="Nadie esperando"></div></div>
+        <div class="zona"><span><b>Bloqueados</b>esperando su E/S</span><div class="lugar" id="zonaBloqueados" data-vacio="Nadie en E/S"></div></div>
+        <div class="par">
+          <div class="zona"><span><b>Por llegar</b></span><div class="lugar" id="zonaNuevos" data-vacio="Ya llegaron todos"></div></div>
+          <div class="zona"><span><b>Terminados</b></span><div class="lugar" id="zonaTerminados" data-vacio="Todavía ninguno"></div></div>
         </div>
-      </div>
-      <div class="campos">
-        <label class="ancho">Política
-          <select id="politica">
-            <option value="a">FCFS (First Come First Served)</option>
-            <option value="b">Prioridad externa</option>
-            <option value="c">Round Robin</option>
-            <option value="d">SPN (Shortest Process Next)</option>
-            <option value="e">SRTN (Shortest Remaining Time Next)</option>
-          </select>
-        </label>
-        <label>TIP <input id="tip" type="number" min="0" value="1"></label>
-        <label>TFP <input id="tfp" type="number" min="0" value="1"></label>
-        <label>TCP <input id="tcp" type="number" min="0" value="1"></label>
-        <label>Quantum (RR) <input id="quantum" type="number" min="1" value="2"></label>
-      </div>
+      </section>
+      <section class="panel explicacion" aria-live="polite">
+        <div class="reloj"><span>Instante <b class="num" id="instante">0</b></span><span class="num" id="deCuantos"></span></div>
+        <h2 id="titulo"></h2>
+        <div id="detalle"></div>
+        <div class="navegacion">
+          <button id="atras" title="Instante anterior (←)">Anterior</button>
+          <button class="principal" id="adelante" title="Instante siguiente (→)">Siguiente</button>
+          <button id="play" title="Reproducir">Reproducir</button>
+        </div>
+      </section>
     </div>
-    <p id="error" role="alert"></p>
-    <p class="nota">La simulación se recalcula sola cada vez que cambiás un dato.</p>
-  </section>
-
-  <section>
-    <h2>Diagrama de Gantt</h2>
-    <div class="controles">
-      <button id="inicio" title="Ir al principio">⏮</button>
-      <button id="atras" title="Un tick atrás">◀</button>
-      <button id="play">▶ Reproducir</button>
-      <button id="adelante" title="Un tick adelante">▶</button>
-      <button id="fin" title="Ir al final">⏭</button>
-      <input id="tick" type="range" min="0" max="0" value="0" aria-label="Tick">
-      <span id="tickTexto"></span>
-      <label style="display:flex;align-items:center;gap:6px">Velocidad
-        <select id="velocidad">
-          <option value="900">lenta</option>
-          <option value="450" selected>normal</option>
-          <option value="150">rápida</option>
-        </select>
-      </label>
-    </div>
-    <div class="gantt-caja"><table class="gantt" id="gantt"></table></div>
-    <div class="leyenda" id="leyenda"></div>
-    <div class="estado" id="estado"></div>
-  </section>
-
-  <div class="columnas">
-    <section>
-      <h2>Indicadores</h2>
-      <div id="metricas"></div>
-    </section>
-    <section>
-      <h2>Eventos</h2>
-      <pre id="eventos"></pre>
+    <section class="panel gantt-panel">
+      <div class="gantt-cabeza">
+        <h2>Diagrama de Gantt</h2>
+        <input type="range" id="tick" min="0" value="0" aria-label="Instante">
+        <button class="chico" id="inicio">Volver al inicio</button>
+        <button class="chico" id="fin">Ver completo</button>
+      </div>
+      <div class="gantt-caja"><table class="gantt" id="gantt"></table></div>
+      <div class="leyenda" id="leyenda"></div>
     </section>
   </div>
 
-  <section>
-    <h2>Comparación de los cinco algoritmos (TMRt)</h2>
-    <div id="comparacion" style="display:grid;gap:6px"></div>
-    <p class="nota">Mismos procesos y tiempos del SO. La barra resaltada es la política elegida; ★ marca el menor tiempo medio de retorno.</p>
-  </section>
+  <div id="vistaResultados" class="resultados" hidden>
+    <section class="panel tanda">
+      <div class="grandes" id="tanda"></div>
+      <div>
+        <div class="uso" id="uso"></div>
+        <div class="leyenda" id="usoLeyenda"></div>
+      </div>
+    </section>
+    <div class="tarjetas" id="porProceso"></div>
+    <details class="panel eventos-panel">
+      <summary>Todos los eventos</summary>
+      <ol id="eventos"></ol>
+    </details>
+  </div>
+
+  <div id="vistaComparar" hidden>
+    <section class="panel comparar">
+      <h2>Tiempo medio de retorno con cada algoritmo</h2>
+      <div id="comparacion"></div>
+      <p class="nota">Los mismos procesos y tiempos del SO. Menos es mejor. Hacé clic en un algoritmo para verlo en la simulación.</p>
+    </section>
+  </div>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const escapar = (texto) => String(texto).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const COLORES = ["#3d7ad6", "#c2410c", "#2f8f5b", "#8b46c9", "#b8860b", "#c23b7a", "#0f8a8a", "#6d6d2a"];
+const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COLORES = ["#2e7dd7", "#d9622b", "#2e9e6a", "#8e5bd0", "#b8921a", "#d04e8a", "#1c9aa6", "#7a7f2e"];
+const NOMBRES_POLITICA = { a: "FCFS", b: "Prioridad externa", c: "Round Robin", d: "SPN", e: "SRTN" };
+const TAREAS = { TIP: "incorporar", TCP: "cambio de contexto para", TFP: "finalizar" };
 
-let resultado = null;   // última respuesta de /api/simular
-let modo = "editor";    // "editor" o "texto"
+let resultado = null;
+let datosUsados = null;
+let modo = "editor";
 let procesosEditor = [
   { nombre: "A", arribo: 0, prioridad: 1, rafagas: [3, 2, 3] },
   { nombre: "B", arribo: 1, prioridad: 50, rafagas: [4] },
   { nombre: "C", arribo: 2, prioridad: 10, rafagas: [1] },
 ];
-let tickActual = 0;
+let t = 0;
 let temporizador = null;
 
-// ---------- Pedidos al servidor ----------
+const color = (i) => COLORES[i % COLORES.length];
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+// ---------- Datos ----------
 
 function leerFormulario() {
   return {
     procesos: modo === "editor" ? procesosEditor : $("procesos").value,
     politica: $("politica").value,
-    tip: Number($("tip").value),
-    tfp: Number($("tfp").value),
-    tcp: Number($("tcp").value),
+    tip: Number($("tip").value), tfp: Number($("tfp").value), tcp: Number($("tcp").value),
     quantum: Number($("quantum").value),
   };
 }
 
 async function pedir(ruta, datos) {
-  const respuesta = await fetch(ruta, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(datos),
-  });
+  const respuesta = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
   return respuesta.json();
 }
 
-async function recalcular() {
+async function recalcular({ mantenerInstante = false } = {}) {
   const datos = leerFormulario();
-  $("quantum").disabled = datos.politica !== "c";
-  const [sim, comp] = await Promise.all([
-    pedir("api/simular", datos),
-    pedir("api/comparar", datos),
-  ]);
-  if (sim.error) {
-    $("error").textContent = sim.error;
-    return;
-  }
+  $("campoQuantum").hidden = datos.politica !== "c";
+  const [sim, comp] = await Promise.all([pedir("api/simular", datos), pedir("api/comparar", datos)]);
+  if (sim.error) { $("error").textContent = sim.error; return; }
   $("error").textContent = "";
-  resultado = sim;
   detener();
-  const ultimo = resultado.historial.length - 1;
-  $("tick").max = Math.max(ultimo, 0);
+  resultado = sim;
+  datosUsados = datos;
+  $("tick").max = resultado.historial.length - 1;
+  dibujarResumen();
   dibujarGantt();
-  irA(ultimo);
-  dibujarMetricas();
-  if (!comp.error) dibujarComparacion(comp.comparacion, datos.politica);
+  dibujarResultados();
+  if (!comp.error) dibujarComparacion(comp.comparacion);
+  irA(mantenerInstante ? t : 0, { animar: false });
 }
 
 let espera = null;
-function recalcularPronto() {
-  clearTimeout(espera);
-  espera = setTimeout(recalcular, 250);
+function recalcularPronto() { clearTimeout(espera); espera = setTimeout(() => recalcular(), 300); }
+
+function dibujarResumen() {
+  $("resumenProcesos").innerHTML = resultado.procesos.map((p, i) => {
+    const rafagas = p.rafagas.map((d, j) => `${j % 2 ? "E/S" : "CPU"} ${d}`).join(", ");
+    return `<span class="ficha-dato" title="Prioridad ${p.prioridad}"><span class="punto" style="background:${color(i)}">${escapar(p.nombre[0])}</span>${escapar(p.nombre)} llega en ${p.arribo}: ${rafagas}</span>`;
+  }).join("");
+  const { tip, tcp, tfp } = datosUsados;
+  $("resumenTiempos").textContent = tip + tcp + tfp === 0
+    ? "Sin tiempos del SO."
+    : `Tiempos del SO: incorporar ${tip}, cambio de contexto ${tcp}, finalizar ${tfp}.`;
 }
 
-// ---------- Editor de procesos ----------
+// ---------- Editor ----------
 
 function dibujarEditor() {
   $("filasEditor").innerHTML = procesosEditor.map((p, i) => {
     const rafagas = p.rafagas.map((d, j) => {
-      const esCpu = j % 2 === 0;
-      const quitar = esCpu ? "" : `<button class="chico" data-quitar-par="${i},${j}" title="Quitar esta E/S y la CPU siguiente">✕</button>`;
-      return `<span class="rafaga ${esCpu ? "cpu" : "es"}">${esCpu ? "CPU" : "E/S"}
-        <input type="number" min="1" value="${d}" data-rafaga="${i},${j}" aria-label="${esCpu ? "CPU" : "E/S"} ${j + 1} de ${escapar(p.nombre)}">${quitar}</span>`;
+      const cpu = j % 2 === 0;
+      const quitar = cpu ? "" : `<button class="chico" data-quitar-par="${i},${j}" title="Quitar esta E/S y la CPU que sigue" aria-label="Quitar">✕</button>`;
+      return `<span class="rafaga ${cpu ? "cpu" : "es"}">${cpu ? "CPU" : "E/S"}<input type="number" min="1" value="${d}" data-rafaga="${i},${j}" aria-label="${cpu ? "CPU" : "E/S"} ${j + 1} de ${escapar(p.nombre)}">${quitar}</span>`;
     }).join("");
     return `<tr>
       <td><input class="nombre" value="${escapar(p.nombre)}" data-campo="${i},nombre" aria-label="Nombre"></td>
-      <td><input type="number" min="0" value="${p.arribo}" data-campo="${i},arribo" aria-label="Arribo de ${p.nombre}"></td>
-      <td><input type="number" min="1" max="100" value="${p.prioridad}" data-campo="${i},prioridad" aria-label="Prioridad de ${p.nombre}"></td>
-      <td><div class="rafagas">${rafagas}<button class="chico" data-agregar-par="${i}">+ E/S y CPU</button></div></td>
-      <td><button class="chico" data-quitar-proceso="${i}" title="Quitar proceso">✕</button></td>
+      <td><input type="number" min="0" value="${p.arribo}" data-campo="${i},arribo" aria-label="Llegada de ${escapar(p.nombre)}"></td>
+      <td><input type="number" min="1" max="100" value="${p.prioridad}" data-campo="${i},prioridad" aria-label="Prioridad de ${escapar(p.nombre)}"></td>
+      <td><div class="rafagas">${rafagas}<button class="chico" data-agregar-par="${i}">Agregar E/S y CPU</button></div></td>
+      <td><button class="chico" data-quitar-proceso="${i}" title="Quitar proceso" aria-label="Quitar ${escapar(p.nombre)}">✕</button></td>
     </tr>`;
   }).join("");
 }
 
 $("filasEditor").addEventListener("input", (e) => {
-  const campo = e.target.dataset.campo;
-  const rafaga = e.target.dataset.rafaga;
+  const { campo, rafaga } = e.target.dataset;
   if (campo) {
     const [i, nombre] = campo.split(",");
     procesosEditor[i][nombre] = nombre === "nombre" ? e.target.value : Number(e.target.value);
@@ -309,22 +385,18 @@ $("filasEditor").addEventListener("input", (e) => {
 
 $("filasEditor").addEventListener("click", (e) => {
   const d = e.target.dataset;
-  if (d.agregarPar !== undefined) {
-    procesosEditor[d.agregarPar].rafagas.push(1, 1);
-  } else if (d.quitarPar !== undefined) {
-    const [i, j] = d.quitarPar.split(",").map(Number);
-    procesosEditor[i].rafagas.splice(j, 2);
-  } else if (d.quitarProceso !== undefined) {
-    procesosEditor.splice(Number(d.quitarProceso), 1);
-  } else {
-    return;
-  }
+  if (d.agregarPar !== undefined) procesosEditor[d.agregarPar].rafagas.push(1, 1);
+  else if (d.quitarPar !== undefined) { const [i, j] = d.quitarPar.split(",").map(Number); procesosEditor[i].rafagas.splice(j, 2); }
+  else if (d.quitarProceso !== undefined) procesosEditor.splice(Number(d.quitarProceso), 1);
+  else return;
   dibujarEditor();
   recalcularPronto();
 });
 
 $("agregarProceso").addEventListener("click", () => {
-  procesosEditor.push({ nombre: `P${procesosEditor.length + 1}`, arribo: 0, prioridad: 1, rafagas: [1] });
+  const usados = new Set(procesosEditor.map((p) => p.nombre));
+  const nombre = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((l) => !usados.has(l)) || `P${procesosEditor.length + 1}`;
+  procesosEditor.push({ nombre, arribo: 0, prioridad: 1, rafagas: [1] });
   dibujarEditor();
   recalcularPronto();
 });
@@ -333,194 +405,340 @@ function cambiarModo(nuevo) {
   modo = nuevo;
   $("modoEditor").hidden = modo !== "editor";
   $("modoTexto").hidden = modo !== "texto";
-  $("pestanaEditor").setAttribute("aria-selected", modo === "editor");
-  $("pestanaTexto").setAttribute("aria-selected", modo === "texto");
+  $("pestanaEditor").setAttribute("aria-selected", String(modo === "editor"));
+  $("pestanaTexto").setAttribute("aria-selected", String(modo === "texto"));
   recalcularPronto();
 }
-
 $("pestanaEditor").addEventListener("click", () => cambiarModo("editor"));
 $("pestanaTexto").addEventListener("click", () => cambiarModo("texto"));
-
 $("pasarAlEditor").addEventListener("click", async () => {
-  const respuesta = await pedir("api/procesos", { procesos: $("procesos").value });
-  if (respuesta.error) {
-    $("error").textContent = respuesta.error;
-    return;
-  }
-  procesosEditor = respuesta.procesos;
+  const r = await pedir("api/procesos", { procesos: $("procesos").value });
+  if (r.error) { $("error").textContent = r.error; return; }
+  procesosEditor = r.procesos;
   dibujarEditor();
   cambiarModo("editor");
 });
+$("editar").addEventListener("click", () => {
+  const abrir = $("editor").hidden;
+  $("editor").hidden = !abrir;
+  $("editar").setAttribute("aria-expanded", String(abrir));
+  $("editar").textContent = abrir ? "Cerrar datos" : "Editar datos";
+});
+
+// ---------- Escenario ----------
+
+function nombreDe(pid) { return resultado.procesos.find((p) => p.pid === pid).nombre; }
+function indiceDe(pid) { return resultado.procesos.findIndex((p) => p.pid === pid); }
+
+function ficha(i, que, cuanto, extra = "") {
+  const p = resultado.procesos[i];
+  return `<span class="ficha ${extra}" data-ficha="${escapar(p.nombre)}">
+    <span class="inicial" style="background:${color(i)}">${escapar(p.nombre)}</span>
+    <span class="que">${que}</span><span class="cuanto num">${cuanto}</span></span>`;
+}
+
+function rafagaTexto(i, r) {
+  const p = resultado.procesos[i];
+  const indice = r.rafaga[i];
+  const cpuTotal = Math.ceil(p.rafagas.length / 2);
+  return cpuTotal === 1 ? "única ráfaga" : `ráfaga ${Math.floor(indice / 2) + 1} de ${cpuTotal}`;
+}
+
+function dibujarEscenario(animar) {
+  const r = resultado.historial[t];
+  const viejas = {};
+  if (animar) document.querySelectorAll("[data-ficha]").forEach((f) => { viejas[f.dataset.ficha] = f.getBoundingClientRect(); });
+
+  const corre = r.cpu === "PROCESO" ? indiceDe(r.pid) : -1;
+  let cpu = "";
+  if (corre >= 0) cpu = ficha(corre, `ejecutando su ${rafagaTexto(corre, r)}`, `le ${r.restantes[corre] === 1 ? "queda" : "quedan"} ${r.restantes[corre]}`);
+  if (r.cpu === "SO") {
+    cpu = `<span class="ficha so"><span class="inicial">SO</span><span class="que">el sistema operativo</span><span class="cuanto">${r.tarea}: ${TAREAS[r.tarea]} ${escapar(nombreDe(r.pid))}</span></span>`;
+    // El proceso interrumpido por un TIP sigue figurando como ejecutando: se lo muestra al lado
+    resultado.procesos.forEach((p, j) => {
+      if (r.estados[j] === "EJECUTANDO") cpu += ficha(j, "interrumpido por el SO", `le ${r.restantes[j] === 1 ? "queda" : "quedan"} ${r.restantes[j]}`);
+    });
+  }
+  $("zonaCpu").innerHTML = cpu;
+
+  $("zonaListos").innerHTML = r.cola.map((nombre, k) => {
+    const i = resultado.procesos.findIndex((p) => p.nombre === nombre);
+    return ficha(i, k === 0 ? "primero en la cola" : `${k + 1}.º en la cola`, criterioTexto(i, r));
+  }).join("");
+
+  const conEstado = (estado) => resultado.procesos.map((p, i) => i).filter((i) => r.estados[i] === estado);
+  $("zonaBloqueados").innerHTML = conEstado("BLOQUEADO").map((i) =>
+    ficha(i, "en E/S", `le ${r.restantes[i] === 1 ? "queda" : "quedan"} ${r.restantes[i]}`)).join("");
+  $("zonaNuevos").innerHTML = conEstado("NUEVO").map((i) => {
+    const p = resultado.procesos[i];
+    return ficha(i, p.arribo > t ? "llega en" : "el SO lo está incorporando", p.arribo > t ? `t = ${p.arribo}` : "");
+  }).join("");
+  $("zonaTerminados").innerHTML = conEstado("TERMINADO").map((i) => ficha(i, "terminó", "")).join("");
+
+  if (animar && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll("[data-ficha]").forEach((f) => {
+      const antes = viejas[f.dataset.ficha];
+      if (!antes) return;
+      const ahora = f.getBoundingClientRect();
+      const dx = antes.left - ahora.left;
+      const dy = antes.top - ahora.top;
+      if (!dx && !dy) return;
+      f.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" });
+    });
+  }
+}
+
+// El dato que usa el algoritmo para elegir, al lado de cada proceso listo
+function criterioTexto(i, r) {
+  const p = resultado.procesos[i];
+  switch (datosUsados.politica) {
+    case "b": return `prioridad ${p.prioridad}`;
+    case "d": return `ráfaga de ${p.rafagas[r.rafaga[i]]}`;
+    case "e": return `le quedan ${r.restantes[i]}`;
+    default: return "";
+  }
+}
+
+// ---------- Explicación del instante ----------
+
+const FRASES = {
+  ARRIBO: (n) => `${n} llega al sistema.`,
+  ADMITIR: (n) => `${n} queda listo para ejecutar.`,
+  DESPACHAR: (n) => `${n} empieza a ejecutar.`,
+  ESPERAR_EVENTO: (n) => `${n} terminó su ráfaga de CPU y pasa a esperar su E/S.`,
+  OCURRE_EVENTO: (n) => `${n} terminó su E/S.`,
+  ATENCION_INTERRUPCION_ES: (n) => `${n} vuelve a la cola de listos.`,
+  LIBERAR: (n) => `${n} terminó su última ráfaga.`,
+  FIN_PROCESO: (n) => `${n} sale del sistema.`,
+};
+
+function fraseEvento(e) {
+  if (e.tipo === "TIEMPO_AGOTADO") {
+    return e.causa === "QUANTUM"
+      ? `${e.nombre} agotó su quantum de ${datosUsados.quantum} y vuelve al final de la cola.`
+      : `A ${e.nombre} lo desaloja un proceso con mejor criterio; vuelve a la cola de listos.`;
+  }
+  return FRASES[e.tipo] ? FRASES[e.tipo](e.nombre) : e.texto;
+}
+
+// ¿En este instante el planificador eligió a alguien? (empieza un TCP, o despacha directo si TCP = 0)
+function elegidoEn(instante) {
+  const r = resultado.historial[instante];
+  const antes = resultado.historial[instante - 1];
+  if (r && r.cpu === "SO" && r.tarea === "TCP" && !(antes && antes.cpu === "SO" && antes.tarea === "TCP" && antes.pid === r.pid)) return r.pid;
+  const despacho = resultado.eventos.find((e) => e.tick === instante && e.tipo === "DESPACHAR");
+  if (despacho && datosUsados.tcp === 0) return despacho.pid;
+  return null;
+}
+
+function porQueElegido(pid, r) {
+  const elegido = indiceDe(pid);
+  const p = resultado.procesos[elegido];
+  const otros = r.cola.map((nombre) => resultado.procesos.findIndex((q) => q.nombre === nombre));
+  const nombres = (lista) => lista.map((i) => resultado.procesos[i].nombre).join(", ");
+  const resto = otros.length ? otros : [];
+  switch (datosUsados.politica) {
+    case "a":
+      return resto.length
+        ? `FCFS atiende por orden de llegada a la cola: ${p.nombre} era el primero. Detrás esperan ${nombres(resto)}.`
+        : `FCFS atiende por orden de llegada, y ${p.nombre} era el único listo.`;
+    case "c":
+      return `Round Robin atiende por orden de llegada a la cola y le da a cada uno ${plural(datosUsados.quantum, "instante", "instantes")} de CPU como máximo. ${p.nombre} era el primero${resto.length ? `; detrás esperan ${nombres(resto)}` : ""}.`;
+    case "b": {
+      const lista = [elegido, ...resto].map((i) => `${resultado.procesos[i].nombre} (${resultado.procesos[i].prioridad})`).join(", ");
+      return `Prioridad externa elige al de número de prioridad más alto. Listos: ${lista}. Gana ${p.nombre}.`;
+    }
+    case "d": {
+      const ref = (i) => resultado.procesos[i].rafagas[r.rafaga[i]];
+      const lista = [elegido, ...resto].map((i) => `${resultado.procesos[i].nombre} (${ref(i)})`).join(", ");
+      return `SPN elige la ráfaga de CPU más corta. Listos: ${lista}. Gana ${p.nombre}.`;
+    }
+    case "e": {
+      const lista = [elegido, ...resto].map((i) => `${resultado.procesos[i].nombre} (${r.restantes[i]})`).join(", ");
+      return `SRTN elige al que le falta menos de su ráfaga. Listos: ${lista}. Gana ${p.nombre}.`;
+    }
+    default: return "";
+  }
+}
+
+function dibujarExplicacion() {
+  const r = resultado.historial[t];
+  const ultimo = resultado.historial.length - 1;
+  $("instante").textContent = t;
+  $("deCuantos").textContent = `de ${ultimo}`;
+
+  let titulo;
+  if (r.cpu === "PROCESO") titulo = `Ejecuta ${nombreDe(r.pid)}`;
+  else if (r.cpu === "SO") titulo = `El SO usa la CPU para ${TAREAS[r.tarea]} ${nombreDe(r.pid)}`;
+  else titulo = "La CPU queda libre";
+  $("titulo").textContent = titulo;
+
+  const eventos = resultado.eventos.filter((e) => e.tick === t);
+  let html = eventos.length ? `<ul>${eventos.map((e) => `<li>${escapar(fraseEvento(e))}</li>`).join("")}</ul>` : "";
+
+  const interrumpido = resultado.procesos.findIndex((p, j) => r.cpu === "SO" && r.estados[j] === "EJECUTANDO");
+  if (interrumpido >= 0 && r.tarea === "TIP") {
+    html += `<p>${escapar(resultado.procesos[interrumpido].nombre)} estaba ejecutando: el SO lo interrumpe para incorporar a ${escapar(nombreDe(r.pid))}. Cuando termine, ${escapar(resultado.procesos[interrumpido].nombre)} sigue sin pagar otro cambio de contexto.</p>`;
+  }
+  const pid = elegidoEn(t);
+  if (pid !== null) {
+    html += `<div class="porque"><strong>¿Por qué ${escapar(nombreDe(pid))}?</strong>${escapar(porQueElegido(pid, r))}</div>`;
+  } else if (r.cpu === "PROCESO") {
+    const i = indiceDe(r.pid);
+    let sigue = `${nombreDe(r.pid)} sigue con su ráfaga: le ${r.restantes[i] === 1 ? "queda" : "quedan"} ${r.restantes[i]}.`;
+    if (datosUsados.politica === "c") sigue += ` Lleva ${r.ticks_en_cpu} de su quantum de ${datosUsados.quantum}.`;
+    else if (["a", "d"].includes(datosUsados.politica) && r.cola.length) sigue += ` ${NOMBRES_POLITICA[datosUsados.politica]} no desaloja: ${r.cola.join(", ")} ${r.cola.length === 1 ? "espera" : "esperan"}.`;
+    html += `<p>${escapar(sigue)}</p>`;
+  } else if (r.cpu === "DESOCUPADA" && t < ultimo) {
+    html += "<p>No hay ningún proceso listo: los que quedan están en E/S o todavía no llegaron.</p>";
+  }
+  if (t === ultimo) html += `<p>Terminaron todos. El tiempo medio de retorno es ${resultado.metricas.retorno_medio.toFixed(2)}; los detalles están en Resultados.</p>`;
+  $("detalle").innerHTML = html;
+
+  $("atras").disabled = t === 0;
+  $("adelante").disabled = t === ultimo;
+  $("adelante").textContent = t === ultimo ? "Fin" : `Siguiente: instante ${t + 1}`;
+}
 
 // ---------- Gantt ----------
 
-function colorDe(indice) {
-  return COLORES[indice % COLORES.length];
-}
-
 function dibujarGantt() {
   const { procesos, historial } = resultado;
-  const indicePorPid = Object.fromEntries(procesos.map((p, i) => [p.pid, i]));
-  let html = "<thead><tr><th></th>";
-  historial.forEach((r) => { html += `<th data-t="${r.tick}">${r.tick}</th>`; });
-  html += "</tr></thead><tbody>";
-
-  html += '<tr><th class="fila">CPU</th>';
-  historial.forEach((r) => {
-    if (r.cpu === "SO") {
-      const nombre = procesos[indicePorPid[r.pid]].nombre;
-      html += `<td class="so" data-t="${r.tick}" title="t=${r.tick}: ${r.tarea} de ${nombre}">${r.tarea[1]}</td>`;
-    } else if (r.cpu === "PROCESO") {
-      const i = indicePorPid[r.pid];
-      html += `<td data-t="${r.tick}" style="background:${colorDe(i)}" title="t=${r.tick}: ejecuta ${procesos[i].nombre}"></td>`;
-    } else {
-      html += `<td data-t="${r.tick}" title="t=${r.tick}: CPU desocupada"></td>`;
-    }
-  });
-  html += "</tr>";
-
+  let html = "<thead><tr><th></th>" + historial.map((r) => `<th class="num" data-t="${r.tick}">${r.tick}</th>`).join("") + "</tr></thead><tbody>";
+  html += '<tr><th>CPU</th>' + historial.map((r) => {
+    if (r.cpu === "SO") return `<td class="so" data-t="${r.tick}" title="Instante ${r.tick}: ${r.tarea} de ${escapar(nombreDe(r.pid))}">${r.tarea}</td>`;
+    if (r.cpu === "PROCESO") return `<td data-t="${r.tick}" style="background:${color(indiceDe(r.pid))}" title="Instante ${r.tick}: ejecuta ${escapar(nombreDe(r.pid))}"></td>`;
+    return `<td class="libre" data-t="${r.tick}" title="Instante ${r.tick}: CPU libre"></td>`;
+  }).join("") + "</tr>";
   procesos.forEach((p, i) => {
-    html += `<tr><th class="fila">${escapar(p.nombre)}</th>`;
-    historial.forEach((r) => {
+    html += `<tr><th>${escapar(p.nombre)}</th>` + historial.map((r) => {
       const estado = r.estados[i];
-      const titulo = `t=${r.tick}: ${p.nombre} ${estado.toLowerCase()}`;
-      if (estado === "EJECUTANDO") {
-        // Ejecutando pero con la CPU en manos del SO (TIP que interrumpe): se dibuja como listo
-        const corre = r.cpu === "PROCESO" && r.pid === p.pid;
-        const estilo = corre ? `style="background:${colorDe(i)}"` : 'class="listo"';
-        html += `<td data-t="${r.tick}" ${estilo} title="${titulo}${corre ? "" : " (interrumpido por el SO)"}"></td>`;
-      } else if (estado === "LISTO") {
-        html += `<td class="listo" data-t="${r.tick}" title="${titulo}"></td>`;
-      } else if (estado === "BLOQUEADO") {
-        html += `<td class="bloqueado" data-t="${r.tick}" title="${titulo}"></td>`;
-      } else {
-        html += `<td data-t="${r.tick}" title="${titulo}"></td>`;
-      }
-    });
-    html += "</tr>";
+      const corre = estado === "EJECUTANDO" && r.cpu === "PROCESO" && r.pid === p.pid;
+      if (corre) return `<td data-t="${r.tick}" style="background:${color(i)}" title="Instante ${r.tick}: ${escapar(p.nombre)} ejecuta"></td>`;
+      if (estado === "LISTO" || estado === "EJECUTANDO") return `<td data-t="${r.tick}" style="background:${color(i)}33" title="Instante ${r.tick}: ${escapar(p.nombre)} espera en listos"></td>`;
+      if (estado === "BLOQUEADO") return `<td class="bloqueado" data-t="${r.tick}" title="Instante ${r.tick}: ${escapar(p.nombre)} en E/S"></td>`;
+      return `<td data-t="${r.tick}"></td>`;
+    }).join("") + "</tr>";
   });
   $("gantt").innerHTML = html + "</tbody>";
+  $("gantt").querySelectorAll("[data-t]").forEach((c) => c.addEventListener("click", () => { detener(); irA(Number(c.dataset.t)); }));
 
   $("leyenda").innerHTML =
-    procesos.map((p, i) => `<span><i style="background:${colorDe(i)}"></i>${p.nombre} ejecutando</span>`).join("") +
-    '<span><i class="listo" style="background:var(--listo)"></i>listo</span>' +
-    '<span><i style="background:repeating-linear-gradient(45deg,var(--bloqueado) 0 3px,transparent 3px 6px)"></i>bloqueado</span>' +
-    '<span><i style="background:var(--so)"></i>SO: I = TIP, C = TCP, F = TFP</span>' +
-    '<span><i style="background:var(--sunk)"></i>CPU desocupada</span>';
+    '<span><i style="background:' + color(0) + '"></i>ejecuta (un color por proceso)</span>' +
+    '<span><i style="background:' + color(0) + '33"></i>espera en listos</span>' +
+    '<span><i style="background:repeating-linear-gradient(135deg,var(--so) 0 2px,transparent 2px 6px)"></i>en E/S</span>' +
+    '<span><i style="background:var(--so)"></i>SO: TIP incorpora, TCP cambia de contexto, TFP finaliza</span>' +
+    '<span><i style="background:var(--libre)"></i>CPU libre</span>';
 }
 
-// ---------- Reproducción tick a tick ----------
-
-function irA(t) {
-  if (!resultado) return;
-  const ultimo = resultado.historial.length - 1;
-  tickActual = Math.min(Math.max(t, 0), Math.max(ultimo, 0));
-  $("tick").value = tickActual;
-  $("tickTexto").textContent = `t = ${tickActual}`;
-  document.querySelectorAll("#gantt [data-t]").forEach((celda) => {
-    const t = Number(celda.dataset.t);
-    celda.classList.toggle("futuro", t > tickActual && celda.tagName === "TD");
-    celda.classList.toggle("actual", t === tickActual);
+function marcarGantt() {
+  document.querySelectorAll("#gantt [data-t]").forEach((c) => {
+    const tc = Number(c.dataset.t);
+    c.classList.toggle("futuro", tc > t && c.tagName === "TD");
+    c.classList.toggle("ahora", tc === t);
   });
-  dibujarEstado();
-  dibujarEventos();
 }
 
-function dibujarEstado() {
-  const { procesos, historial, eventos } = resultado;
-  const r = historial[tickActual];
-  if (!r) { $("estado").innerHTML = ""; return; }
-  const nombre = (pid) => procesos.find((p) => p.pid === pid).nombre;
-  const conEstado = (e) => procesos.filter((p, i) => r.estados[i] === e).map((p) => p.nombre).join(", ") || "—";
-  let cpu = "desocupada";
-  if (r.cpu === "SO") cpu = `SO (${r.tarea} de ${nombre(r.pid)})`;
-  if (r.cpu === "PROCESO") cpu = nombre(r.pid);
-  const deEsteTick = eventos.filter((e) => e.tick === tickActual).length;
-  $("estado").innerHTML = `
-    <div class="dato"><b>CPU en [${tickActual}, ${tickActual + 1})</b>${cpu}</div>
-    <div class="dato"><b>Ejecutando</b>${conEstado("EJECUTANDO")}${r.cpu === "SO" && conEstado("EJECUTANDO") !== "—" ? " (interrumpido por el SO)" : ""}</div>
-    <div class="dato"><b>Listos</b>${conEstado("LISTO")}</div>
-    <div class="dato"><b>Bloqueados (E/S)</b>${conEstado("BLOQUEADO")}</div>
-    <div class="dato"><b>Terminados</b>${conEstado("TERMINADO")}</div>
-    <div class="dato"><b>Eventos en t = ${tickActual}</b>${deEsteTick}</div>`;
-}
+// ---------- Navegación ----------
 
-function dibujarEventos() {
-  $("eventos").innerHTML = resultado.eventos.map((e) => {
-    const clase = e.tick < tickActual ? "pasado" : e.tick === tickActual ? "ahora" : "futuro";
-    return `<div class="linea ${clase}">${escapar(e.texto)}</div>`;
-  }).join("");
-  // Se desplaza solo la caja de eventos, no la página entera
-  const caja = $("eventos");
-  const ahora = caja.querySelector(".ahora");
-  if (ahora) caja.scrollTop = ahora.offsetTop - caja.clientHeight / 2;
+function irA(nuevo, { animar = true } = {}) {
+  if (!resultado) return;
+  t = Math.max(0, Math.min(nuevo, resultado.historial.length - 1));
+  $("tick").value = t;
+  dibujarEscenario(animar);
+  dibujarExplicacion();
+  marcarGantt();
 }
 
 function reproducir() {
-  if (temporizador) { detener(); return; }
-  if (tickActual >= resultado.historial.length - 1) irA(0);
-  $("play").textContent = "⏸ Pausa";
+  if (temporizador) return detener();
+  if (t >= resultado.historial.length - 1) irA(0, { animar: false });
+  $("play").textContent = "Pausa";
   temporizador = setInterval(() => {
-    if (tickActual >= resultado.historial.length - 1) { detener(); return; }
-    irA(tickActual + 1);
-  }, Number($("velocidad").value));
+    if (t >= resultado.historial.length - 1) return detener();
+    irA(t + 1);
+  }, 1100);
 }
 
 function detener() {
   clearInterval(temporizador);
   temporizador = null;
-  $("play").textContent = "▶ Reproducir";
+  $("play").textContent = "Reproducir";
 }
 
-// ---------- Indicadores y comparación ----------
-
-function porcentaje(parte, total) {
-  return total ? (100 * parte / total).toFixed(2) + " %" : "—";
+function mostrarVista(cual) {
+  ["Simulacion", "Resultados", "Comparar"].forEach((v) => {
+    $(`vista${v}`).hidden = v !== cual;
+    $(`ver${v}`).setAttribute("aria-selected", String(v === cual));
+  });
+  if (cual !== "Simulacion") detener();
 }
 
-function dibujarMetricas() {
+// ---------- Resultados y comparación ----------
+
+function dibujarResultados() {
   const m = resultado.metricas;
-  const filas = m.procesos.map((p) =>
-    `<tr><td>${p.nombre}</td><td>${p.retorno}</td><td>${p.retorno_normalizado.toFixed(2)}</td><td>${p.tiempo_listo}</td></tr>`).join("");
-  $("metricas").innerHTML = `
-    <table class="datos">
-      <thead><tr><th>Proceso</th><th>TRp</th><th>TRn</th><th>Listo</th></tr></thead>
-      <tbody>${filas}</tbody>
-    </table>
-    <table class="datos" style="margin-top:12px">
-      <tbody>
-        <tr><td>TRt (retorno de la tanda)</td><td>${m.retorno_tanda}</td><td></td></tr>
-        <tr><td>TMRt (retorno medio)</td><td>${m.retorno_medio.toFixed(2)}</td><td></td></tr>
-        <tr><td>CPU desocupada</td><td>${m.cpu_desocupada}</td><td>${porcentaje(m.cpu_desocupada, m.retorno_tanda)}</td></tr>
-        <tr><td>CPU usada por el SO</td><td>${m.cpu_so}</td><td>${porcentaje(m.cpu_so, m.retorno_tanda)}</td></tr>
-        <tr><td>CPU usada por procesos</td><td>${m.cpu_procesos}</td><td>${porcentaje(m.cpu_procesos, m.retorno_tanda)}</td></tr>
-      </tbody>
-    </table>`;
+  const total = m.retorno_tanda || 1;
+  $("tanda").innerHTML = `
+    <div><b class="num">${m.retorno_medio.toFixed(2)}</b><span>tiempo medio de retorno (TMRt)</span></div>
+    <div><b class="num">${m.retorno_tanda}</b><span>retorno de la tanda (TRt)</span></div>
+    <div><b class="num">${Math.round(100 * m.cpu_procesos / total)} %</b><span>de la CPU para los procesos</span></div>`;
+  const partes = [
+    ["procesos", m.cpu_procesos, "var(--acento)"],
+    ["el SO", m.cpu_so, "var(--so)"],
+    ["libre", m.cpu_desocupada, "var(--libre)"],
+  ];
+  $("uso").innerHTML = partes.map(([, v, c]) => `<span style="width:${100 * v / total}%;background:${c}"></span>`).join("");
+  $("usoLeyenda").innerHTML = partes.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n}: ${v} (${(100 * v / total).toFixed(1)} %)</span>`).join("");
+  $("porProceso").innerHTML = m.procesos.map((p, i) => `
+    <section class="panel tarjeta">
+      <h3><span class="punto" style="background:${color(i)}">${escapar(p.nombre[0])}</span>${escapar(p.nombre)}</h3>
+      <dl class="num">
+        <dt>Retorno (TRp)</dt><dd>${p.retorno}</dd>
+        <dt>Retorno normalizado (TRn)</dt><dd>${p.retorno_normalizado.toFixed(2)}</dd>
+        <dt>Tiempo en listos</dt><dd>${p.tiempo_listo}</dd>
+      </dl>
+    </section>`).join("");
+  $("eventos").innerHTML = resultado.eventos.map((e) =>
+    `<li><span class="num">t = ${e.tick}</span><span>${escapar(fraseEvento(e))}</span></li>`).join("");
 }
 
-function dibujarComparacion(comparacion, elegida) {
-  const maximo = Math.max(...comparacion.map((c) => c.retorno_medio));
+function dibujarComparacion(comparacion) {
+  const maximo = Math.max(...comparacion.map((c) => c.retorno_medio)) || 1;
   const mejor = Math.min(...comparacion.map((c) => c.retorno_medio));
   $("comparacion").innerHTML = comparacion.map((c) => `
-    <div class="barra ${c.politica === elegida ? "elegida" : ""}">
-      <span>${c.nombre}</span>
-      <span class="pista"><i style="width:${maximo ? (100 * c.retorno_medio / maximo) : 0}%"></i></span>
-      <span>TMRt ${c.retorno_medio.toFixed(2)} · TRt ${c.retorno_tanda}${c.retorno_medio === mejor ? " ★" : ""}</span>
+    <div class="fila-comp ${c.politica === datosUsados.politica ? "elegida" : ""}" data-politica="${c.politica}" role="button" tabindex="0">
+      <span>${NOMBRES_POLITICA[c.politica]}${c.politica === "c" ? ` (quantum ${datosUsados.quantum})` : ""}</span>
+      <span class="pista"><i style="width:${100 * c.retorno_medio / maximo}%"></i></span>
+      <span class="valor num">${c.retorno_medio.toFixed(2)}${c.retorno_medio === mejor ? '<span class="mejor">el menor</span>' : ""}</span>
     </div>`).join("");
+  $("comparacion").querySelectorAll(".fila-comp").forEach((f) => {
+    const elegir = () => { $("politica").value = f.dataset.politica; mostrarVista("Simulacion"); recalcular(); };
+    f.addEventListener("click", elegir);
+    f.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); elegir(); } });
+  });
 }
 
 // ---------- Conexiones ----------
 
 dibujarEditor();
-["procesos", "politica", "tip", "tfp", "tcp", "quantum"].forEach((id) =>
-  $(id).addEventListener("input", recalcularPronto));
-$("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value)); });
-$("inicio").addEventListener("click", () => { detener(); irA(0); });
-$("fin").addEventListener("click", () => { detener(); irA(Infinity); });
-$("atras").addEventListener("click", () => { detener(); irA(tickActual - 1); });
-$("adelante").addEventListener("click", () => { detener(); irA(tickActual + 1); });
+["procesos", "tip", "tfp", "tcp", "quantum"].forEach((id) => $(id).addEventListener("input", recalcularPronto));
+$("politica").addEventListener("change", () => recalcular());
+$("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value), { animar: false }); });
+$("inicio").addEventListener("click", () => { detener(); irA(0, { animar: false }); });
+$("fin").addEventListener("click", () => { detener(); irA(Infinity, { animar: false }); });
+$("atras").addEventListener("click", () => { detener(); irA(t - 1); });
+$("adelante").addEventListener("click", () => { detener(); irA(t + 1); });
 $("play").addEventListener("click", reproducir);
-$("velocidad").addEventListener("change", () => { if (temporizador) { detener(); reproducir(); } });
+$("verSimulacion").addEventListener("click", () => mostrarVista("Simulacion"));
+$("verResultados").addEventListener("click", () => mostrarVista("Resultados"));
+$("verComparar").addEventListener("click", () => mostrarVista("Comparar"));
+document.addEventListener("keydown", (e) => {
+  if (!resultado || $("vistaSimulacion").hidden) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight") { detener(); irA(t + 1); }
+  if (e.key === "ArrowLeft") { detener(); irA(t - 1); }
+});
 
 recalcular();
 </script>

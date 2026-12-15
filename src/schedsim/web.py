@@ -2,10 +2,10 @@ from dataclasses import asdict
 
 from schedsim.cargador import leer_procesos
 from schedsim.metricas import calcular_metricas
+from schedsim.process import Proceso, TipoRafaga
 from schedsim.motor import Motor
 from schedsim.programa import POLITICAS, crear_planificador
 from schedsim.salidas import describir_evento
-from schedsim.process import Proceso, TipoRafaga
 
 
 def simular(datos):
@@ -23,7 +23,7 @@ def simular(datos):
     nombres = {p.pid: p.nombre for p in procesos}
 
     return {
-        "procesos": [{"pid": p.pid, "nombre": p.nombre} for p in procesos],
+        "procesos": [{"pid": p.pid, **_proceso_a_dict(p)} for p in procesos],
         "eventos": [_evento_a_dict(e, nombres[e.pid]) for e in eventos],
         "historial": [_registro_a_dict(r, procesos) for r in motor.historial],
         "metricas": asdict(metricas),
@@ -83,9 +83,10 @@ def _procesos_de_lista(lista):
     for numero, item in enumerate(lista, start=1):
         if not isinstance(item, dict) or not isinstance(item.get("rafagas"), list):
             raise ValueError(f"proceso {numero}: debe tener nombre, arribo, prioridad y una lista de ráfagas")
+        duraciones = item["rafagas"]
         rafagas = [
             (TipoRafaga.CPU if i % 2 == 0 else TipoRafaga.IO, duracion)
-            for i, duracion in enumerate(item["rafagas"])
+            for i, duracion in enumerate(duraciones)
         ]
         try:
             proceso = Proceso(
@@ -147,10 +148,15 @@ def _evento_a_dict(evento, nombre):
 
 
 def _registro_a_dict(registro, procesos):
+    nombres = {p.pid: p.nombre for p in procesos}
     return {
         "tick": registro.tick,
         "cpu": registro.cpu.name,
         "pid": registro.pid,
         "tarea": registro.tarea.name if registro.tarea else None,
         "estados": [registro.estados[p.pid].name for p in procesos],
+        "cola": [nombres[pid] for pid in registro.cola],
+        "restantes": [registro.restantes[p.pid] for p in procesos],
+        "rafaga": [registro.rafagas[p.pid] for p in procesos],
+        "ticks_en_cpu": registro.ticks_en_cpu,
     }
