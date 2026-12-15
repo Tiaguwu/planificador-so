@@ -222,6 +222,8 @@ table.orden tfoot td { font-weight: 650; }
 .dos-columnas > section { padding: 16px 20px; }
 .dos-columnas h2 { margin: 0 0 10px; font-size: 1rem; }
 
+.peticion .punto-p { transition: none; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -354,7 +356,9 @@ table.orden tfoot td { font-weight: 650; }
   </div>
 </main>
 
-<script>
+<script type="module">
+import { createTimeline } from "../static/vendor/anime.esm.min.js";
+
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const formato = (n, decimales = 4) => Number(n).toLocaleString("es-AR", { maximumFractionDigits: decimales });
@@ -492,7 +496,7 @@ function dibujarEscenario(animar) {
     const ahora = paso && paso.tipo === "ATENCION" && paso.hasta === pista;
     const color = resultado.sublistas.length ? colorSublista(sublistaDe(numeros[0])) : "var(--acento)";
     const alto = 58 - niveles[i] * 18;
-    html += `<div class="peticion${atendida ? " atendida" : ""}${ahora ? " ahora" : ""}" style="left:${pct(pista)};color:${color};top:${niveles[i] * 18}px"
+    html += `<div class="peticion${atendida ? " atendida" : ""}${ahora ? " ahora" : ""}" data-pista="${pista}" style="left:${pct(pista)};color:${color};top:${niveles[i] * 18}px"
       title="Pista ${pista}: petición ${numeros.map((n) => "#" + n).join(", ")}">
       <span class="rotulo" style="color:var(--tinta)">${pista} <small>${numeros.map((n) => "#" + n).join(" ")}</small></span>
       <span class="palo" style="height:${alto}px"></span><span class="punto-p"></span></div>`;
@@ -502,7 +506,7 @@ function dibujarEscenario(animar) {
 
   // Brazo y tramo recorrido en este paso
   const cabeza = $("cabeza");
-  cabeza.style.transition = animar && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : "none";
+  cabeza.style.transition = animar === "css" && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : "none";
   cabeza.style.left = pct(posicion);
   cabeza.querySelector("span").textContent = posicion;
   const tramo = $("tramo");
@@ -672,13 +676,78 @@ function marcarGrafico() {
 
 // ---------- Navegación ----------
 
+let animacion = null;
+const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function irA(nuevo, { animar = true } = {}) {
   if (!resultado) return;
-  t = Math.max(0, Math.min(nuevo, resultado.pasos.length));
+  if (animacion) { animacion.complete(); animacion = null; }
+  const destino = Math.max(0, Math.min(nuevo, resultado.pasos.length));
+  const adelante = destino === t + 1;
+  t = destino;
   $("tick").value = t;
-  dibujarEscenario(animar);
+  const paso = animar && adelante && !sinMovimiento();
+  // Hacia atrás o saltando, el brazo se desliza con la transición CSS; paso a paso, con anime.js
+  dibujarEscenario(paso ? false : animar ? "css" : false);
   dibujarExplicacion();
   marcarGrafico();
+  if (paso) animacion = animarMovimiento();
+}
+
+// Un paso del brazo: en SSTF primero titilan las pendientes más cercanas (en orden de distancia);
+// después el brazo va hasta la pista, el tramo crece con él, la petición atendida late
+// y en el gráfico se dibuja la línea de ese paso.
+function animarMovimiento() {
+  const paso = resultado.pasos[t - 1];
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 300 } });
+  let inicio = 0;
+
+  const porque = document.querySelector("#detalle .porque");
+  if (porque) tl.add(porque, { opacity: { from: 0, to: 1 }, translateY: { from: 6, to: 0 } }, 0);
+
+  if (datosUsados.algoritmo === "SSTF" && paso.tipo === "ATENCION" && paso.distancia > 0) {
+    const cercanas = [...new Set(paso.pendientes.map(pistaDe))].sort((a, b) => Math.abs(a - paso.desde) - Math.abs(b - paso.desde)).slice(0, 4);
+    cercanas.forEach((pista, k) => {
+      const punto = document.querySelector(`.peticion[data-pista="${pista}"] .punto-p`);
+      if (punto) tl.add(punto, { scale: [{ to: 1.8, duration: 120 }, { to: 1, duration: 160 }] }, k * 130);
+    });
+    inicio = cercanas.length * 130 + 60;
+  }
+
+  const recorrido = paso.tipo === "RETORNO" ? 280 : 280 + 520 * paso.distancia / resultado.tp;
+  const cabeza = $("cabeza");
+  tl.add(cabeza, { left: { from: pct(paso.desde), to: pct(paso.hasta) }, duration: recorrido, ease: paso.tipo === "RETORNO" ? "inQuad" : "inOutQuad" }, inicio);
+
+  const tramo = $("tramo");
+  if (!tramo.hidden) {
+    tramo.style.transformOrigin = paso.hasta >= paso.desde ? "left center" : "right center";
+    tl.add(tramo, { scaleX: { from: 0, to: 1 }, duration: recorrido, ease: paso.tipo === "RETORNO" ? "inQuad" : "inOutQuad" }, inicio);
+  }
+  const llega = inicio + recorrido;
+  const rotulo = cabeza.querySelector("span");
+  rotulo.textContent = paso.desde;
+  tl.call(() => { rotulo.textContent = paso.hasta; }, llega);
+
+  const objetivo = document.querySelector(".peticion.ahora .punto-p");
+  if (objetivo) tl.add(objetivo, { scale: [{ to: 1.9, duration: 150 }, { to: 1, duration: 220 }] }, llega);
+  const ultima = document.querySelector("#zonaAtendidas .chip:last-child");
+  if (ultima && paso.tipo === "ATENCION") tl.add(ultima, { opacity: { from: 0, to: 1 }, scale: { from: 0.7, to: 1 } }, llega);
+  document.querySelectorAll("#detalle > p").forEach((p) => tl.add(p, { opacity: { from: 0.25, to: 1 } }, llega));
+
+  // La línea del paso en el gráfico se dibuja al ritmo del brazo (las punteadas, de golpe)
+  const g = document.querySelector(`#grafico g[data-paso="${t}"]`);
+  if (g) {
+    const linea = g.querySelector("line");
+    if (!linea.getAttribute("stroke-dasharray")) {
+      const largo = linea.getTotalLength();
+      linea.style.strokeDasharray = largo;
+      tl.add(linea, { strokeDashoffset: { from: largo, to: 0 }, duration: recorrido, ease: "inOutQuad" }, inicio);
+    } else {
+      tl.add(linea, { opacity: { from: 0, to: 1 }, duration: recorrido }, inicio);
+    }
+    g.querySelectorAll("circle, text").forEach((e) => tl.add(e, { opacity: { from: 0, to: 1 }, duration: 200 }, llega));
+  }
+  return tl;
 }
 
 function reproducir() {
@@ -688,7 +757,7 @@ function reproducir() {
   temporizador = setInterval(() => {
     if (t >= resultado.pasos.length) return detener();
     irA(t + 1);
-  }, 1300);
+  }, 1700);
 }
 
 function detener() {
