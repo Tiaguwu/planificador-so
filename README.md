@@ -7,7 +7,7 @@ Simuladores para la materia Sistemas Operativos, pensados para usar en clase. La
 | **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) | `/planificacion/` |
 | **memsim** | Memoria con particiones dinámicas (first, best, next y worst-fit) | `/memoria/` |
 | **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN) | `/disco/` |
-| Memoria virtual | Algoritmos de reemplazo de páginas | Próximamente |
+| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado) | `/memoria-virtual/` |
 
 ## Requisitos
 
@@ -224,6 +224,34 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
 
 ---
 
+## vmsim: memoria virtual
+
+Simula el reemplazo de páginas de un proceso con una cantidad fija de marcos. Solo tiene interfaz web. En una etapa siguiente se va a sumar la traducción de direcciones con TLB.
+
+### Datos
+
+- **Cadena de referencias:** las páginas separadas por comas o espacios. Una escritura se marca con `w`, por ejemplo `3w`.
+- **Marcos:** de 1 a 20.
+- **Algoritmo:** Óptimo, FIFO, LRU, Reloj o Reloj mejorado.
+
+### Salidas
+
+- **La tabla de la práctica:** una columna por referencia y una fila por marco, con la página que entra resaltada, F en cada fallo y la víctima debajo (↓ si se escribe en disco). En los relojes se ven también los bits (* = R en 1, m = M en 1) y el puntero (▸).
+- **Indicadores:** fallos de página, reemplazos, tasa de fallos y escrituras a disco.
+- **Paso a paso** (botones o flechas ← →): qué pasó en cada referencia y **por qué salió esa víctima**. Por ejemplo, en FIFO cuándo entró cada página, en LRU cuándo se usó por última vez, en el Óptimo cuándo se vuelve a usar y, en los relojes, cada marco que miró el puntero y qué hizo con sus bits.
+- **Comparación** de los cinco algoritmos y una **curva de fallos según la cantidad de marcos**, que avisa si aparece la anomalía de Belady.
+
+### Criterios de la simulación
+
+- **Fallos:** los fallos con marcos vacíos cuentan como fallos; aparte se cuentan los reemplazos.
+- **Marcos:** se llenan en orden y la página nueva ocupa el marco de la víctima, así cada fila de la tabla es siempre el mismo marco.
+- **Óptimo:** sale la que se vuelve a usar más tarde; si varias no se usan más, la que se cargó primero.
+- **Reloj:** cargar o usar una página pone R = 1. En un fallo, el puntero busca la primera con R = 0 y pone en 0 las que saltea. Después de cargar, el puntero queda en el marco siguiente; en un acierto no se mueve. *Pendiente de confirmar con la cátedra.*
+- **Reloj mejorado:** primera vuelta, busca R = 0 y M = 0 sin tocar bits; segunda vuelta, busca R = 0 y M = 1 poniendo R en 0; si no encontró, repite. *Pendiente de confirmar con la cátedra.*
+- **Escrituras:** una página queda modificada desde que se escribe hasta que sale; al expulsarla se escribe en disco.
+
+---
+
 ## discosim: planificación de disco
 
 Simula el orden en que se atienden las peticiones a un disco y calcula el tiempo de acceso. Todas las peticiones están en la cola desde el principio y el dispositivo está siempre listo. Solo tiene interfaz web.
@@ -300,10 +328,12 @@ src/
       particiones.py, estrategias.py, trabajo.py, motor.py
       cargador.py, metricas.py, salidas.py, programa.py
       ejemplos.py, web.py, servidor.py, static/
+  vmsim/          Memoria virtual
+      modelo.py, algoritmos.py, web.py, servidor.py, static/
   discosim/       Planificación de disco
       modelo.py, algoritmos.py, tiempos.py
       ejemplos.py, web.py, servidor.py, static/
-tests/            Tests con pytest (test_mem_* y test_disco_* para memsim y discosim)
+tests/            Tests con pytest (test_mem_*, test_vm_* y test_disco_* para memsim, vmsim y discosim)
 ```
 
 En cada simulador, `web.py` devuelve los resultados en JSON y `servidor.py` es un Blueprint de Flask que el servidor común monta en su dirección.
@@ -320,6 +350,7 @@ El proyecto se desarrolló con TDD. Los escenarios se calcularon a mano, o con e
 
 - **schedsim:** si la llegada de un proceso interrumpe al que corre para hacer el TIP.
 - **memsim:** la definición del índice de fragmentación externa y el formato JSON común.
+- **vmsim:** los detalles del Reloj y del Reloj mejorado (por ejemplo, si el puntero avanza al cargar en un marco vacío) y si los fallos con marcos vacíos cuentan como fallos.
 - **discosim:**
   - si las pistas van de 0 a TP;
   - el modelo de tiempo de la consigna, en el que la distancia no influye en el taT;

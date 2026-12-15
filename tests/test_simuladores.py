@@ -17,9 +17,11 @@ def test_la_portada_enlaza_a_los_simuladores(cliente):
     assert respuesta.status_code == 200
     assert b'href="planificacion/"' in respuesta.data
     assert b'href="memoria/"' in respuesta.data
+    assert b'href="memoria-virtual/"' in respuesta.data
+    assert b'href="disco/"' in respuesta.data
 
 
-@pytest.mark.parametrize("ruta", ["/planificacion/", "/memoria/", "/disco/"])
+@pytest.mark.parametrize("ruta", ["/planificacion/", "/memoria/", "/memoria-virtual/", "/disco/"])
 def test_cada_simulador_tiene_enlace_a_la_portada(cliente, ruta):
     respuesta = cliente.get(ruta)
 

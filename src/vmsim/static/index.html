@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vmsim · Memoria virtual</title>
+<style>
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --sunk: #e8ecf1; --line: #cfd6df;
+  --fg: #19222c; --muted: #5b6876; --accent: #b85f00; --error: #b3372f; --ok: #2e7d4f;
+  --mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+  --c0: #6b7a8c; --c1: #c0532b; --c2: #2f7fc1; --c3: #2e8b57; --c4: #8a5cc4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12171d; --panel: #1a2129; --sunk: #232c36; --line: #34414e;
+    --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; --error: #ef7a70; --ok: #5cc28a;
+    --c0: #9aa8b6; --c1: #ef8a5a; --c2: #6fb3f0; --c3: #5cc28a; --c4: #b996ee;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 24px; }
+header h1 { margin: 0; font-size: 1.4rem; }
+header p { margin: 2px 0 0; color: var(--muted); }
+header a { color: var(--muted); font-size: .85rem; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 20px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+h2 { margin: 0; font-size: 1.05rem; }
+h3 { margin: 0; font-size: .95rem; }
+.nota { color: var(--muted); font-size: .85rem; margin: 0; }
+label { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
+textarea, input, select {
+  font: inherit; font-family: var(--mono); font-size: .9rem; color: var(--fg);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+  width: 100%; min-width: 0;
+}
+textarea { min-height: 64px; resize: vertical; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+         background: var(--bg); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
+button.principal { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 700; padding: 8px 22px; }
+#error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
+
+.datos { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: end; }
+@media (max-width: 860px) { .datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .datos .ref { grid-column: 1 / -1; } }
+.datos input, .datos select { height: 38px; }
+
+/* Tabla de marcos, como en la práctica */
+.tabla-caja { overflow-x: auto; background: var(--sunk); border-radius: 8px; padding: 8px; }
+table.marcos { border-collapse: separate; border-spacing: 3px; font-family: var(--mono); font-size: .9rem; }
+table.marcos th { color: var(--muted); font-weight: 600; font-size: .75rem; padding: 2px 6px; text-align: right; white-space: nowrap; }
+table.marcos thead th { text-align: center; color: var(--fg); font-size: .9rem; cursor: pointer; min-width: 38px; }
+table.marcos thead th small { color: var(--accent); }
+table.marcos td { width: 38px; height: 34px; text-align: center; background: var(--panel); border-radius: 5px;
+                  position: relative; transition: background .25s, opacity .25s, box-shadow .25s; }
+table.marcos td.vacio { background: transparent; }
+table.marcos td.nuevo { background: var(--accent); color: var(--panel); font-weight: 700; }
+table.marcos td.acierto { box-shadow: inset 0 0 0 2px var(--ok); }
+table.marcos td sup { font-size: .65rem; color: var(--muted); position: absolute; top: 1px; right: 3px; }
+table.marcos td.nuevo sup { color: var(--panel); }
+table.marcos td .m { position: absolute; bottom: 0; right: 3px; font-size: .6rem; color: var(--error); font-weight: 700; }
+table.marcos td.nuevo .m { color: var(--panel); }
+table.marcos td .ptr { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); font-size: .7rem; color: var(--c2); }
+table.marcos td.nuevo .ptr { color: var(--panel); }
+table.marcos tr.f td { background: transparent; color: var(--error); font-weight: 700; height: 22px; }
+table.marcos tr.sale td { background: transparent; color: var(--muted); height: 22px; font-size: .8rem; }
+table.marcos tr.sale td.disco { color: var(--error); }
+table.marcos .futuro { opacity: .15; }
+table.marcos .actual { outline: 2px solid var(--accent); outline-offset: 1px; }
+table.marcos thead th.actual { outline: none; color: var(--accent); }
+
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#paso { flex: 1 1 200px; padding: 0; height: auto; }
+#pasoTexto { font-family: var(--mono); min-width: 13ch; }
+.explicacion { background: var(--sunk); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; }
+.explicacion b.titulo { font-size: 1rem; }
+.explicacion ol { margin: 4px 0 0; padding-left: 20px; font-family: var(--mono); font-size: .82rem; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--muted); }
+.leyenda span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: var(--muted); }
+.leyenda .l-nuevo::before { background: var(--accent); }
+.leyenda .l-acierto::before { background: transparent; box-shadow: inset 0 0 0 2px var(--ok); }
+.leyenda .l-texto::before { display: none; }
+.punto { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: 3px; }
+
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.indicador { background: var(--sunk); border-radius: 8px; padding: 8px 12px; }
+.indicador b { display: block; font-size: 1.4rem; font-family: var(--mono); }
+.indicador span { color: var(--muted); font-size: .8rem; }
+
+.columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
+.barras { display: grid; gap: 10px; align-content: start; }
+.barra { display: grid; grid-template-columns: 130px 1fr 180px; align-items: center; gap: 10px; font-size: .9rem; cursor: pointer; }
+.barra .pista { background: var(--sunk); border-radius: 4px; height: 18px; overflow: hidden; }
+.barra .relleno { height: 100%; border-radius: 4px; transition: width .4s; }
+.barra .valor { font-family: var(--mono); font-size: .85rem; white-space: nowrap; }
+.barra.elegida b { color: var(--accent); }
+#curva { width: 100%; height: auto; background: var(--sunk); border-radius: 8px; }
+#curva text { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
+#curva .eje { stroke: var(--line); }
+#curva .actual { stroke: var(--accent); stroke-dasharray: 3 3; }
+#belady { margin: 0; font-size: .9rem; }
+#belady b { color: var(--error); }
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← Simuladores</a>
+  <h1>vmsim</h1>
+  <p>Memoria virtual: reemplazo de páginas con Óptimo, FIFO, LRU, Reloj y Reloj mejorado.</p>
+</header>
+<main>
+  <section>
+    <h2>Datos</h2>
+    <div class="datos">
+      <label class="ref">Cadena de referencias (marcá las escrituras con w: <code>3w</code>)
+        <input id="referencias" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1">
+      </label>
+      <label>Marcos
+        <input id="marcos" type="number" min="1" max="20" value="3">
+      </label>
+      <label>Algoritmo
+        <select id="algoritmo">
+          <option value="OPTIMO">Óptimo</option>
+          <option value="FIFO" selected>FIFO</option>
+          <option value="LRU">LRU</option>
+          <option value="RELOJ">Reloj</option>
+          <option value="RELOJ_MEJORADO">Reloj mejorado</option>
+        </select>
+      </label>
+      <button class="principal" id="simular">Simular</button>
+    </div>
+    <p id="error" role="alert"></p>
+    <p class="nota">Se recalcula al cambiar cualquier dato. Los fallos con marcos todavía vacíos cuentan como fallos; los reemplazos son los fallos que expulsan una página. Expulsar una página modificada (escrita) obliga a escribirla en disco.</p>
+  </section>
+
+  <section id="salida" hidden>
+    <h2 id="titulo"></h2>
+    <div class="indicadores" id="indicadores"></div>
+    <div class="controles">
+      <button id="inicio" title="Primer paso">⏮</button>
+      <button id="atras" title="Paso anterior (←)">◀</button>
+      <button id="play" title="Reproducir">▶</button>
+      <button id="adelante" title="Paso siguiente (→)">▶▏</button>
+      <button id="fin" title="Último paso">⏭</button>
+      <input type="range" id="paso" min="0" value="0">
+      <span id="pasoTexto"></span>
+    </div>
+    <div class="explicacion" id="explicacion"></div>
+    <div class="tabla-caja"><table class="marcos" id="tabla"></table></div>
+    <div class="leyenda" id="leyenda"></div>
+  </section>
+
+  <section id="seccionComparacion" hidden>
+    <h2>Comparación de los cinco algoritmos</h2>
+    <div class="columnas">
+      <div class="barras" id="barras"></div>
+      <div>
+        <svg id="curva" viewBox="0 0 420 220" role="img" aria-label="Fallos según la cantidad de marcos"></svg>
+        <div class="leyenda" id="leyendaCurva"></div>
+      </div>
+    </div>
+    <p id="belady"></p>
+    <p class="nota">La barra es la cantidad de fallos con los marcos elegidos; ★ marca el mejor algoritmo real (el Óptimo es la referencia: necesita conocer el futuro). La curva muestra los fallos de cada algoritmo según la cantidad de marcos: si una línea sube al agregar un marco, es la anomalía de Belady. Hacé clic en un algoritmo para verlo.</p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLORES = { OPTIMO: "var(--c0)", FIFO: "var(--c1)", LRU: "var(--c2)", RELOJ: "var(--c3)", RELOJ_MEJORADO: "var(--c4)" };
+const CAMPOS = ["referencias", "marcos", "algoritmo"];
+let resultado = null;
+let actual = 0;
+let reproduciendo = null;
+
+function escapar(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function datos() {
+  return { referencias: $("referencias").value, marcos: $("marcos").value, algoritmo: $("algoritmo").value };
+}
+
+async function pedir(ruta, cuerpo) {
+  const respuesta = await fetch(ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
+  return respuesta.json();
+}
+
+async function simular() {
+  detener();
+  guardar();
+  const [r, c] = await Promise.all([pedir("api/simular", datos()), pedir("api/comparar", datos())]);
+  if (r.error || c.error) {
+    $("error").textContent = r.error || c.error;
+    return;
+  }
+  $("error").textContent = "";
+  resultado = r;
+  $("salida").hidden = false;
+  $("seccionComparacion").hidden = false;
+  $("titulo").textContent = `${r.nombre} con ${r.marcos} marco${r.marcos === 1 ? "" : "s"}`;
+  $("paso").max = r.pasos.length - 1;
+  dibujarIndicadores();
+  dibujarComparacion(c);
+  irA(r.pasos.length - 1);
+}
+
+let temporizador = null;
+function simularPronto() {
+  clearTimeout(temporizador);
+  temporizador = setTimeout(simular, 350);
+}
+
+// ---------- Tabla de marcos ----------
+
+function esReloj() {
+  return resultado.pasos[0].bits_r !== null;
+}
+
+function dibujarTabla() {
+  const { pasos, marcos } = resultado;
+  const reloj = esReloj();
+  const clase = (j) => (j > actual ? "futuro" : j === actual ? "actual" : "");
+  let html = "<thead><tr><th>Ref.</th>";
+  pasos.forEach((p, j) => {
+    html += `<th class="${clase(j)}" data-paso="${j}">${p.pagina}${p.escritura ? "<small>w</small>" : ""}</th>`;
+  });
+  html += "</tr></thead><tbody>";
+  for (let m = 0; m < marcos; m++) {
+    html += `<tr><th>Marco ${m}</th>`;
+    pasos.forEach((p, j) => {
+      const pagina = p.marcos[m];
+      if (pagina === null) {
+        html += `<td class="vacio ${clase(j)}"></td>`;
+        return;
+      }
+      const nuevo = p.fallo && pasos[j].pagina === pagina && (j === 0 || pasos[j - 1].marcos[m] !== pagina);
+      const acierto = !p.fallo && p.pagina === pagina;
+      let extra = "";
+      if (reloj) {
+        if (p.bits_r[m]) extra += "<sup>*</sup>";
+        if (p.bits_m[m]) extra += '<span class="m">m</span>';
+        if (p.puntero === m) extra += '<span class="ptr">▸</span>';
+      }
+      html += `<td class="${nuevo ? "nuevo" : ""} ${acierto ? "acierto" : ""} ${clase(j)}">${pagina}${extra}</td>`;
+    });
+    html += "</tr>";
+  }
+  html += '<tr class="f"><th>Fallo</th>';
+  pasos.forEach((p, j) => { html += `<td class="${clase(j)}">${p.fallo ? "F" : ""}</td>`; });
+  html += '</tr><tr class="sale"><th>Sale</th>';
+  pasos.forEach((p, j) => {
+    const texto = p.victima === null ? "" : `${p.victima}${p.a_disco ? "↓" : ""}`;
+    html += `<td class="${p.a_disco ? "disco" : ""} ${clase(j)}" title="${p.a_disco ? "estaba modificada: se escribe en disco" : ""}">${texto}</td>`;
+  });
+  html += "</tr></tbody>";
+  $("tabla").innerHTML = html;
+  $("tabla").querySelectorAll("thead th[data-paso]").forEach((th) => th.addEventListener("click", () => irA(Number(th.dataset.paso))));
+
+  $("leyenda").innerHTML = '<span class="l-nuevo">página que entra (fallo)</span><span class="l-acierto">acierto</span>' +
+    '<span class="l-texto">F = fallo · Sale = víctima (↓ = se escribe en disco)</span>' +
+    (reloj ? '<span class="l-texto">* = R en 1 · m = M en 1 (modificada) · ▸ = puntero</span>' : "");
+}
+
+// ---------- Explicación del paso (el porqué) ----------
+
+function cargadaEn(pagina, hasta) {
+  for (let j = hasta; j >= 0; j--) {
+    const p = resultado.pasos[j];
+    if (p.fallo && p.pagina === pagina) return j;
+  }
+  return null;
+}
+
+function ultimoUso(pagina, hasta) {
+  for (let j = hasta; j >= 0; j--) if (resultado.pasos[j].pagina === pagina) return j;
+  return null;
+}
+
+function proximoUso(pagina, desde) {
+  const pasos = resultado.pasos;
+  for (let j = desde; j < pasos.length; j++) if (pasos[j].pagina === pagina) return j;
+  return null;
+}
+
+function porQueSale(j) {
+  const p = resultado.pasos[j];
+  const anterior = resultado.pasos[j - 1];
+  const candidatas = anterior.marcos;
+  const n = (k) => k + 1;   // las referencias se muestran desde 1
+  switch (resultado.algoritmo) {
+    case "FIFO":
+      return `Sale la ${p.victima} porque es la que entró primero (en la referencia ${n(cargadaEn(p.victima, j - 1))}). ` +
+        `Las otras entraron en: ${candidatas.filter((x) => x !== p.victima).map((x) => `${x} → ref. ${n(cargadaEn(x, j - 1))}`).join(", ")}.`;
+    case "LRU":
+      return `Sale la ${p.victima} porque es la que se usó hace más tiempo (última vez: referencia ${n(ultimoUso(p.victima, j - 1))}). ` +
+        `Últimos usos: ${candidatas.map((x) => `${x} → ref. ${n(ultimoUso(x, j - 1))}`).join(", ")}.`;
+    case "OPTIMO": {
+      const usos = candidatas.map((x) => {
+        const k = proximoUso(x, j + 1);
+        return `${x} → ${k === null ? "no se usa más" : `ref. ${n(k)}`}`;
+      });
+      return `Sale la ${p.victima} porque es la que más tarda en volver a usarse. Próximos usos: ${usos.join(", ")}.`;
+    }
+    default:
+      return "";
+  }
+}
+
+function vueltasDelReloj(j) {
+  const p = resultado.pasos[j];
+  const anterior = resultado.pasos[j - 1];
+  const n = resultado.marcos;
+  const r = [...anterior.bits_r];
+  const m = anterior.bits_m;
+  const mejorado = resultado.algoritmo === "RELOJ_MEJORADO";
+  const lineas = [];
+  p.recorrido.forEach((marco, k) => {
+    const ultimo = k === p.recorrido.length - 1;
+    const pagina = anterior.marcos[marco];
+    const bits = mejorado ? `R=${r[marco]}, M=${m[marco]}` : `R=${r[marco]}`;
+    let texto = `marco ${marco} (página ${pagina}, ${bits})`;
+    if (mejorado) {
+      const vuelta = Math.floor(k / n) + 1;
+      const buscaLimpia = vuelta % 2 === 1;
+      texto = `vuelta ${vuelta} · busca R=0, M=${buscaLimpia ? 0 : 1}: ${texto}`;
+      if (ultimo) texto += " → víctima";
+      else if (!buscaLimpia && r[marco] === 1) { texto += " → pone R en 0"; r[marco] = 0; }
+      else texto += " → sigue";
+    } else if (ultimo) {
+      texto += " → víctima";
+    } else {
+      texto += " → segunda oportunidad: pone R en 0";
+      r[marco] = 0;
+    }
+    lineas.push(`<li>${texto}</li>`);
+  });
+  return `<span>El puntero estaba en el marco ${anterior.puntero} y miró:</span><ol>${lineas.join("")}</ol>`;
+}
+
+function dibujarExplicacion() {
+  const j = actual;
+  const p = resultado.pasos[j];
+  const tipo = p.escritura ? "escritura" : "lectura";
+  let titulo;
+  let cuerpo = "";
+  if (!p.fallo) {
+    const marco = p.marcos.indexOf(p.pagina);
+    titulo = `Referencia ${j + 1}: página ${p.pagina} (${tipo}) · acierto`;
+    cuerpo = `<span>La página ${p.pagina} ya está en el marco ${marco}: no hay fallo.` +
+      (esReloj() ? ` Se pone R = 1${p.escritura ? " y M = 1" : ""}; el puntero no se mueve.` : "") + "</span>";
+  } else if (p.victima === null) {
+    const marco = p.marcos.indexOf(p.pagina);
+    titulo = `Referencia ${j + 1}: página ${p.pagina} (${tipo}) · fallo`;
+    cuerpo = `<span>Hay un marco libre: la página ${p.pagina} entra en el marco ${marco}, sin reemplazar a nadie.</span>`;
+  } else {
+    const marco = p.marcos.indexOf(p.pagina);
+    titulo = `Referencia ${j + 1}: página ${p.pagina} (${tipo}) · fallo con reemplazo`;
+    cuerpo = `<span>No hay marcos libres: la página ${p.pagina} entra en el marco ${marco} y sale la ${p.victima}` +
+      (p.a_disco ? ", que estaba modificada: <b>se escribe en disco</b>." : ", que no estaba modificada (no hay que escribirla).") + "</span>";
+    cuerpo += esReloj() ? vueltasDelReloj(j) : `<span>${porQueSale(j)}</span>`;
+  }
+  $("explicacion").innerHTML = `<b class="titulo">${escapar(titulo)}</b>${cuerpo}`;
+}
+
+// ---------- Reproducción ----------
+
+function irA(j) {
+  if (!resultado) return;
+  actual = Math.max(0, Math.min(j, resultado.pasos.length - 1));
+  $("paso").value = actual;
+  const hechos = resultado.pasos.slice(0, actual + 1).filter((p) => p.fallo).length;
+  $("pasoTexto").textContent = `Ref. ${actual + 1} / ${resultado.pasos.length} · ${hechos} fallos`;
+  $("atras").disabled = $("inicio").disabled = actual === 0;
+  $("adelante").disabled = $("fin").disabled = actual === resultado.pasos.length - 1;
+  dibujarTabla();
+  dibujarExplicacion();
+}
+
+function detener() {
+  clearInterval(reproduciendo);
+  reproduciendo = null;
+  $("play").textContent = "▶";
+}
+
+function reproducir() {
+  if (reproduciendo) return detener();
+  if (actual === resultado.pasos.length - 1) irA(0);
+  $("play").textContent = "⏸";
+  reproduciendo = setInterval(() => {
+    if (actual >= resultado.pasos.length - 1) return detener();
+    irA(actual + 1);
+  }, 900);
+}
+
+// ---------- Indicadores y comparación ----------
+
+function dibujarIndicadores() {
+  const r = resultado;
+  const tarjeta = (valor, texto) => `<div class="indicador"><b>${valor}</b><span>${texto}</span></div>`;
+  $("indicadores").innerHTML =
+    tarjeta(r.fallos, "fallos de página") +
+    tarjeta(r.reemplazos, "reemplazos") +
+    tarjeta(`${(r.tasa * 100).toFixed(1)} %`, `tasa de fallos (${r.fallos} / ${r.pasos.length})`) +
+    tarjeta(r.escrituras, "escrituras a disco");
+}
+
+function dibujarComparacion(c) {
+  const filas = c.comparacion;
+  const maximo = Math.max(...filas.map((f) => f.fallos));
+  const reales = filas.filter((f) => f.algoritmo !== "OPTIMO");
+  const mejor = Math.min(...reales.map((f) => f.fallos));
+  $("barras").innerHTML = filas.map((f) => `
+    <div class="barra ${f.algoritmo === resultado.algoritmo ? "elegida" : ""}" data-algoritmo="${f.algoritmo}">
+      <b>${escapar(f.nombre)}</b>
+      <div class="pista"><div class="relleno" style="width:${(f.fallos / maximo) * 100}%;background:${COLORES[f.algoritmo]}"></div></div>
+      <span class="valor">${f.fallos} fallos · ${f.escrituras} a disco${f.algoritmo !== "OPTIMO" && f.fallos === mejor ? " ★" : ""}</span>
+    </div>`).join("");
+  $("barras").querySelectorAll(".barra").forEach((b) => b.addEventListener("click", () => {
+    $("algoritmo").value = b.dataset.algoritmo;
+    simular();
+  }));
+  dibujarCurva(c);
+  describirBelady(c);
+}
+
+function dibujarCurva(c) {
+  const ancho = 420, alto = 220, izq = 34, der = 12, arriba = 12, abajo = 28;
+  const xs = c.curva_marcos;
+  const maximo = Math.max(1, ...c.comparacion.flatMap((f) => f.curva));
+  const x = (i) => izq + (xs.length === 1 ? 0 : (i / (xs.length - 1)) * (ancho - izq - der));
+  const y = (v) => arriba + (1 - v / maximo) * (alto - arriba - abajo);
+  let svg = `<line class="eje" x1="${izq}" y1="${y(0)}" x2="${ancho - der}" y2="${y(0)}"/>`;
+  svg += `<line class="eje" x1="${izq}" y1="${arriba}" x2="${izq}" y2="${y(0)}"/>`;
+  xs.forEach((m, i) => { svg += `<text x="${x(i)}" y="${alto - 12}" text-anchor="middle">${m}</text>`; });
+  svg += `<text x="${(izq + ancho - der) / 2}" y="${alto - 1}" text-anchor="middle">marcos</text>`;
+  [0, Math.round(maximo / 2), maximo].forEach((v) => { svg += `<text x="${izq - 5}" y="${y(v) + 3}" text-anchor="end">${v}</text>`; });
+  const i = xs.indexOf(c.marcos);
+  if (i >= 0) svg += `<line class="actual" x1="${x(i)}" y1="${arriba}" x2="${x(i)}" y2="${y(0)}"/>`;
+  c.comparacion.forEach((f) => {
+    const puntos = f.curva.map((v, k) => `${x(k)},${y(v)}`).join(" ");
+    const grueso = f.algoritmo === resultado.algoritmo ? 3 : 1.6;
+    svg += `<polyline points="${puntos}" fill="none" stroke="${COLORES[f.algoritmo]}" stroke-width="${grueso}"><title>${escapar(f.nombre)}: ${f.curva.join(", ")}</title></polyline>`;
+    f.curva.forEach((v, k) => { svg += `<circle cx="${x(k)}" cy="${y(v)}" r="2.4" fill="${COLORES[f.algoritmo]}"/>`; });
+  });
+  $("curva").innerHTML = svg;
+  $("leyendaCurva").innerHTML = c.comparacion.map((f) =>
+    `<span class="l-texto"><i class="punto" style="background:${COLORES[f.algoritmo]}"></i>${escapar(f.nombre)}</span>`).join("");
+}
+
+function describirBelady(c) {
+  const casos = [];
+  c.comparacion.forEach((f) => {
+    for (let k = 0; k + 1 < f.curva.length; k++) {
+      if (f.curva[k + 1] > f.curva[k]) {
+        casos.push(`<b>${escapar(f.nombre)}</b>: con ${c.curva_marcos[k]} marcos tiene ${f.curva[k]} fallos y con ${c.curva_marcos[k + 1]} tiene ${f.curva[k + 1]}`);
+        break;
+      }
+    }
+  });
+  $("belady").innerHTML = casos.length
+    ? `Anomalía de Belady en esta cadena: ${casos.join("; ")}. Más marcos, más fallos.`
+    : "En esta cadena ningún algoritmo presenta la anomalía de Belady (probá FIFO con 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5).";
+}
+
+// ---------- Recordar los datos ----------
+
+function guardar() {
+  try { localStorage.setItem("vmsim", JSON.stringify(datos())); } catch (e) { /* sin almacenamiento */ }
+}
+
+function recuperar() {
+  try {
+    const d = JSON.parse(localStorage.getItem("vmsim") || "null");
+    if (d) CAMPOS.forEach((c) => { if (d[c] !== undefined) $(c).value = d[c]; });
+  } catch (e) { /* sin almacenamiento */ }
+}
+
+// ---------- Conexiones ----------
+
+$("simular").addEventListener("click", simular);
+CAMPOS.forEach((id) => $(id).addEventListener("input", simularPronto));
+$("paso").addEventListener("input", (e) => { detener(); irA(Number(e.target.value)); });
+$("inicio").addEventListener("click", () => { detener(); irA(0); });
+$("atras").addEventListener("click", () => { detener(); irA(actual - 1); });
+$("adelante").addEventListener("click", () => { detener(); irA(actual + 1); });
+$("fin").addEventListener("click", () => { detener(); irA(resultado.pasos.length - 1); });
+$("play").addEventListener("click", reproducir);
+document.addEventListener("keydown", (e) => {
+  if (!resultado || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  if (e.key === "ArrowLeft") { detener(); irA(actual - 1); }
+  if (e.key === "ArrowRight") { detener(); irA(actual + 1); }
+});
+recuperar();
+simular();
+</script>
+</body>
+</html>
