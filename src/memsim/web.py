@@ -137,6 +137,7 @@ def _evento_a_dict(evento):
         "particion": evento.particion,
         "texto": describir_evento(evento, evento.trabajo),
         "tabla": _tabla_a_lista(evento.tabla) if evento.tabla is not None else None,
+        "huecos": _tabla_a_lista(evento.huecos) if evento.huecos is not None else None,
     }
 
 
@@ -147,4 +148,6 @@ def _registro_a_dict(registro, trabajos):
         "trabajo_tarea": registro.trabajo_tarea,
         "estados": [registro.estados[t.nombre].name for t in trabajos],
         "tabla": _tabla_a_lista(registro.tabla),
+        "cola": list(registro.cola),
+        "restantes": [registro.restantes.get(t.nombre) for t in trabajos],
     }

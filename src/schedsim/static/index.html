@@ -330,12 +330,26 @@ async function recalcular({ mantenerInstante = false } = {}) {
   detener();
   resultado = sim;
   datosUsados = datos;
+  agregarInstanteFinal();
   $("tick").max = resultado.historial.length - 1;
   dibujarResumen();
   dibujarGantt();
   dibujarResultados();
   if (!comp.error) dibujarComparacion(comp.comparacion);
   irA(mantenerInstante ? t : 0, { animar: false });
+}
+
+// El historial tiene un registro por intervalo; se agrega el instante final para mostrar los últimos eventos.
+function agregarInstanteFinal() {
+  const final = resultado.eventos[resultado.eventos.length - 1].tick;
+  if (final < resultado.historial.length) return;
+  const ultimo = resultado.historial[resultado.historial.length - 1];
+  resultado.historial.push({
+    tick: final, cpu: "DESOCUPADA", pid: null, tarea: null, final: true, cola: [], ticks_en_cpu: 0,
+    estados: resultado.procesos.map(() => "TERMINADO"),
+    restantes: resultado.procesos.map(() => 0),
+    rafaga: ultimo.rafaga,
+  });
 }
 
 let espera = null;
@@ -568,7 +582,8 @@ function dibujarExplicacion() {
   $("deCuantos").textContent = `de ${ultimo}`;
 
   let titulo;
-  if (r.cpu === "PROCESO") titulo = `Ejecuta ${nombreDe(r.pid)}`;
+  if (r.final) titulo = "Terminaron todos";
+  else if (r.cpu === "PROCESO") titulo = `Ejecuta ${nombreDe(r.pid)}`;
   else if (r.cpu === "SO") titulo = `El SO usa la CPU para ${TAREAS[r.tarea]} ${nombreDe(r.pid)}`;
   else titulo = "La CPU queda libre";
   $("titulo").textContent = titulo;
@@ -589,10 +604,10 @@ function dibujarExplicacion() {
     if (datosUsados.politica === "c") sigue += ` Lleva ${r.ticks_en_cpu} de su quantum de ${datosUsados.quantum}.`;
     else if (["a", "d"].includes(datosUsados.politica) && r.cola.length) sigue += ` ${NOMBRES_POLITICA[datosUsados.politica]} no desaloja: ${r.cola.join(", ")} ${r.cola.length === 1 ? "espera" : "esperan"}.`;
     html += `<p>${escapar(sigue)}</p>`;
-  } else if (r.cpu === "DESOCUPADA" && t < ultimo) {
+  } else if (r.cpu === "DESOCUPADA" && !r.final) {
     html += "<p>No hay ningún proceso listo: los que quedan están en E/S o todavía no llegaron.</p>";
   }
-  if (t === ultimo) html += `<p>Terminaron todos. El tiempo medio de retorno es ${resultado.metricas.retorno_medio.toFixed(2)}; los detalles están en Resultados.</p>`;
+  if (t === ultimo) html += `<p>El tiempo medio de retorno es ${resultado.metricas.retorno_medio.toFixed(2)}; los detalles están en Resultados.</p>`;
   $("detalle").innerHTML = html;
 
   $("atras").disabled = t === 0;
@@ -603,7 +618,8 @@ function dibujarExplicacion() {
 // ---------- Gantt ----------
 
 function dibujarGantt() {
-  const { procesos, historial } = resultado;
+  const { procesos } = resultado;
+  const historial = resultado.historial.filter((r) => !r.final);
   let html = "<thead><tr><th></th>" + historial.map((r) => `<th class="num" data-t="${r.tick}">${r.tick}</th>`).join("") + "</tr></thead><tbody>";
   html += '<tr><th>CPU</th>' + historial.map((r) => {
     if (r.cpu === "SO") return `<td class="so" data-t="${r.tick}" title="Instante ${r.tick}: ${r.tarea} de ${escapar(nombreDe(r.pid))}">${r.tarea}</td>`;

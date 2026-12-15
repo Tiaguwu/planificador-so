@@ -40,7 +40,7 @@ def test_pagina_de_memoria(cliente):
     respuesta = cliente.get("/memoria/")
 
     assert respuesta.status_code == 200
-    assert b"memsim" in respuesta.data
+    assert "Particiones dinámicas".encode() in respuesta.data
 
 
 def test_memoria_simular(cliente):

@@ -20,6 +20,7 @@ class Evento:
     trabajo: str
     particion: int | None = None
     tabla: tuple | None = None
+    huecos: tuple | None = None
 
 
 class EstadoTrabajo(Enum):
@@ -45,6 +46,8 @@ class RegistroTick:
     trabajo_tarea: str | None
     estados: dict
     tabla: tuple
+    cola: tuple = ()
+    restantes: dict = None
 
 
 @dataclass
@@ -96,9 +99,9 @@ class Motor:
             self._ejecutar_intervalo()
             self._t += 1
 
-    def _registrar(self, tipo, trabajo, particion=None, con_tabla=False):
+    def _registrar(self, tipo, trabajo, particion=None, con_tabla=False, huecos=None):
         tabla = self._tabla.particiones if con_tabla else None
-        self._eventos.append(Evento(self._t, tipo, trabajo.nombre, particion, tabla))
+        self._eventos.append(Evento(self._t, tipo, trabajo.nombre, particion, tabla, huecos))
 
     # ---------- Instante t ----------
 
@@ -151,9 +154,10 @@ class Motor:
     def _aplicar_fin_de_tarea(self, tarea):
         trabajo = tarea.trabajo
         if tarea.tipo == TipoTarea.SELECCION:
+            huecos = tuple(p for p in self._tabla.particiones if p.libre)
             id_particion = self._estrategia.elegir(self._tabla.particiones, trabajo.memoria)
             self._tabla.asignar(id_particion, trabajo.nombre, trabajo.memoria)
-            self._registrar(TipoEvento.SELECCION, trabajo, id_particion, con_tabla=True)
+            self._registrar(TipoEvento.SELECCION, trabajo, id_particion, con_tabla=True, huecos=huecos)
             self._seleccionando = False
             self._estados[trabajo.nombre] = EstadoTrabajo.CARGANDO
             self._encolar_tarea(TipoTarea.CARGA, trabajo)
@@ -190,5 +194,14 @@ class Motor:
         else:
             tarea, trabajo_tarea = None, None
         self._historial.append(
-            RegistroTick(self._t, tarea, trabajo_tarea, dict(self._estados), self._tabla.particiones)
+            RegistroTick(
+                self._t, tarea, trabajo_tarea, dict(self._estados), self._tabla.particiones,
+                cola=tuple(t.nombre for t in self._cola),
+                restantes=dict(self._restante_en_memoria()),
+            )
         )
+
+    def _restante_en_memoria(self):
+        for trabajo in self._trabajos:
+            if self._estados[trabajo.nombre] == EstadoTrabajo.EN_MEMORIA:
+                yield trabajo.nombre, self._restante[trabajo.nombre]
