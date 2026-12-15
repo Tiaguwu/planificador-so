@@ -266,6 +266,13 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
 .campos-t label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; }
 .campos-t label small { grid-column: 1 / -1; color: var(--suave); font-size: .8rem; }
 
+#zonaMarcos { position: relative; }
+.marco .cae { position: absolute; left: 0; right: 0; top: 30px; font-size: 2rem; font-weight: 700; color: var(--tinta); text-align: center; pointer-events: none; opacity: 0; }
+.marco .cae small { display: block; font-size: .7rem; color: var(--error); }
+.flecha-puntero { position: absolute; top: -2px; width: 0; font-size: .7rem; font-weight: 700; color: var(--acento); white-space: nowrap; pointer-events: none; }
+.flecha-puntero span { position: absolute; transform: translateX(-50%); }
+#zonaMarcos.barriendo .marco.puntero::before { visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -438,7 +445,9 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
   </div>
 </main>
 
-<script>
+<script type="module">
+import { createTimeline } from "../static/vendor/anime.esm.min.js";
+
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const COLORES = { OPTIMO: "#8a96a3", FIFO: "#d9622b", LRU: "#2e7dd7", RELOJ: "#2e9e6a", RELOJ_MEJORADO: "#8e5bd0" };
@@ -519,7 +528,7 @@ function dibujarEscenario() {
   const reloj = esReloj();
   $("zonaMarcos").innerHTML = p.marcos.map((pagina, m) => {
     const puntero = reloj && p.puntero === m ? " puntero" : "";
-    if (pagina === null) return `<div class="marco vacio${puntero}"><span class="cual">marco ${m}</span><span class="pag">libre</span></div>`;
+    if (pagina === null) return `<div class="marco vacio${puntero}" data-marco="${m}"><span class="cual">marco ${m}</span><span class="pag">libre</span></div>`;
     const entra = p.fallo && p.pagina === pagina;
     const acierto = !p.fallo && p.pagina === pagina;
     let extra = "";
@@ -530,8 +539,9 @@ function dibujarEscenario() {
       extra = `<span class="dato">${datoDe(pagina, j)}</span>`;
     }
     const sale = entra && p.victima !== null ? `<span class="sale">sale la ${p.victima}${p.a_disco ? " ↓ disco" : ""}</span>` : "";
-    return `<div class="marco${entra ? " entra" : ""}${acierto ? " acierto" : ""}${puntero}">
-      <span class="cual">marco ${m}</span><span class="pag">${pagina}</span>${extra}${sale}</div>`;
+    const cae = entra && p.victima !== null ? `<span class="cae">${p.victima}${p.a_disco ? "<small>↓ disco</small>" : ""}</span>` : "";
+    return `<div class="marco${entra ? " entra" : ""}${acierto ? " acierto" : ""}${puntero}" data-marco="${m}">
+      <span class="cual">marco ${m}</span><span class="pag">${pagina}</span>${extra}${sale}${cae}</div>`;
   }).join("");
 
   $("zonaCadena").innerHTML = resultado.pasos.map((q, k) =>
@@ -660,13 +670,74 @@ function dibujarTabla() {
 
 // ---------- Navegación ----------
 
+let animacion = null;
+const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function irA(j, { animar = true } = {}) {
   if (!resultado) return;
-  actual = Math.max(0, Math.min(j, resultado.pasos.length - 1));
+  if (animacion) { animacion.complete(); animacion = null; }
+  const destino = Math.max(0, Math.min(j, resultado.pasos.length - 1));
+  const adelante = destino === actual + 1;
+  actual = destino;
   $("paso").value = actual;
-  dibujarEscenario(animar);
+  dibujarEscenario();
   dibujarExplicacion();
   dibujarTabla();
+  if (animar && adelante && !sinMovimiento()) animacion = animarReferencia();
+}
+
+// Una referencia: en los relojes, el puntero recorre los marcos (bajando los R que saltea);
+// después la víctima cae y la página nueva entra. Un acierto solo late.
+function animarReferencia() {
+  const p = resultado.pasos[actual];
+  const anterior = resultado.pasos[actual - 1];
+  const zona = $("zonaMarcos");
+  const tarjeta = (m) => zona.querySelector(`[data-marco="${m}"]`);
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 300 } });
+  let entra = 0;
+
+  const chip = document.querySelector("#zonaCadena button.ahora");
+  if (chip) tl.add(chip, { scale: [{ to: 1.2, duration: 140 }, { to: 1, duration: 180 }] }, 0);
+
+  if (esReloj() && p.fallo && p.victima !== null && p.recorrido.length) {
+    const d = Math.min(260, 900 / p.recorrido.length);
+    const flecha = document.createElement("div");
+    flecha.className = "flecha-puntero";
+    flecha.innerHTML = "<span>▼ puntero</span>";
+    zona.appendChild(flecha);
+    zona.classList.add("barriendo");
+    const centro = (m) => { const t = tarjeta(m); return t.offsetLeft + t.offsetWidth / 2; };
+    flecha.style.left = `${centro(p.recorrido[0])}px`;
+    // Mientras dura el recorrido, los bits R muestran cómo estaban antes
+    const r = [...anterior.bits_r];
+    p.recorrido.forEach((m, k) => {
+      const ultimo = k === p.recorrido.length - 1;
+      const badge = tarjeta(m) && tarjeta(m).querySelector(".bits span");
+      if (badge && !ultimo && m !== p.marcos.indexOf(p.pagina)) {
+        const antes = r[m];
+        badge.textContent = `R ${antes}`; badge.classList.toggle("on", antes === 1);
+        tl.call(() => { badge.textContent = `R ${p.bits_r[m]}`; badge.classList.toggle("on", p.bits_r[m] === 1); }, k * d + d * 0.6);
+        if (antes === 1) tl.add(badge, { scale: [{ to: 1.35, duration: d * 0.4 }, { to: 1, duration: d * 0.4 }] }, k * d + d * 0.4);
+      }
+      tl.add(flecha, { left: `${centro(m)}px`, duration: d * 0.8, ease: "inOutQuad" }, k * d);
+    });
+    // Los renglones del recorrido en la explicación, al mismo ritmo
+    document.querySelectorAll("#detalle .porque ol li").forEach((li, k) => tl.add(li, { opacity: { from: 0.2, to: 1 }, duration: d }, k * d));
+    entra = p.recorrido.length * d;
+    tl.call(() => { flecha.remove(); zona.classList.remove("barriendo"); }, entra);
+  }
+
+  const marco = p.marcos.indexOf(p.pagina);
+  const t = tarjeta(marco);
+  if (t && p.fallo) {
+    const cae = t.querySelector(".cae");
+    if (cae) tl.add(cae, { translateY: { from: 0, to: 46 }, opacity: [{ from: 1, to: 1, duration: 120 }, { to: 0, duration: 320 }], duration: 440, ease: "inQuad" }, entra);
+    tl.add(t.querySelector(".pag"), { translateY: { from: -26, to: 0 }, opacity: { from: 0, to: 1 }, duration: 320 }, entra + (cae ? 200 : 0));
+    tl.add(t, { scale: [{ from: 0.94, to: 1.04, duration: 200 }, { to: 1, duration: 160 }] }, entra + (cae ? 200 : 0));
+  } else if (t) {
+    tl.add(t, { scale: [{ to: 1.07, duration: 150 }, { to: 1, duration: 220 }] }, 0);
+  }
+  return tl;
 }
 
 function detener() { clearInterval(reproduciendo); reproduciendo = null; $("play").textContent = "Reproducir"; }
@@ -678,7 +749,7 @@ function reproducir() {
   reproduciendo = setInterval(() => {
     if (actual >= resultado.pasos.length - 1) return detener();
     irA(actual + 1);
-  }, 1100);
+  }, 1700);
 }
 
 function mostrarVista(cual) {
@@ -941,13 +1012,34 @@ function dibujarTae() {
     = ${numero(suma)} / ${n} = ${numero(tr.tae_simulado)} ns</code></div>`;
 }
 
+let animacionT = null;
+
 function irAT(j) {
   if (!tr) return;
-  tActual = Math.max(0, Math.min(j, tr.accesos.length - 1));
+  if (animacionT) { animacionT.complete(); animacionT = null; }
+  const destino = Math.max(0, Math.min(j, tr.accesos.length - 1));
+  const adelante = destino === tActual + 1;
+  tActual = destino;
   $("t_paso").value = tActual;
   dibujarEscenarioT();
   dibujarExplicacionT();
   dibujarTablaT();
+  if (adelante && !sinMovimiento()) animacionT = animarAcceso();
+}
+
+// Un acceso: la dirección recorre las etapas en orden (TLB, memoria, física), con su renglón al lado
+function animarAcceso() {
+  const etapas = [document.querySelector(".direccion"), ...document.querySelectorAll(".etapa")];
+  const renglones = [...document.querySelectorAll("#t_detalle p")];
+  const d = 260;
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 320 } });
+  etapas.forEach((e, k) => tl.add(e, { opacity: { from: 0.25, to: 1 }, translateY: { from: 6, to: 0 } }, k * d));
+  ["t_insTlb", "t_insMem"].forEach((id, k) => {
+    const ins = $(id).firstElementChild;
+    if (ins) tl.add(ins, { scale: [{ from: 0.6, to: 1.15, duration: 180 }, { to: 1, duration: 140 }] }, (k + 1) * d + 120);
+  });
+  renglones.forEach((r, k) => tl.add(r, { opacity: { from: 0.2, to: 1 } }, Math.min(k, 3) * d));
+  return tl;
 }
 
 function detenerT() { clearInterval(tReproduciendo); tReproduciendo = null; $("t_play").textContent = "Reproducir"; }
@@ -959,7 +1051,7 @@ function reproducirT() {
   tReproduciendo = setInterval(() => {
     if (tActual >= tr.accesos.length - 1) return detenerT();
     irAT(tActual + 1);
-  }, 1500);
+  }, 1800);
 }
 
 function mostrarVistaT(cual) {
