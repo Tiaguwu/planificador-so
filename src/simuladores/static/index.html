@@ -5,46 +5,128 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simuladores de Sistemas Operativos</title>
 <style>
-:root { --bg: #f3f5f8; --panel: #fff; --line: #cfd6df; --fg: #19222c; --muted: #5b6876; --accent: #b85f00; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #12171d; --panel: #1a2129; --line: #34414e; --fg: #e4e9ee; --muted: #9aa8b6; --accent: #f0a040; }
+:root {
+  --fondo: #f3f5f8; --superficie: #ffffff; --hundido: #eaeef3; --linea: #d9dfe6;
+  --tinta: #15202b; --suave: #5e6b78; --acento: #1f6feb; --so: #8a96a3; --libre: #e3e8ee;
+  --c0: #2e7dd7; --c1: #d9622b; --c2: #2e9e6a; --c3: #8e5bd0;
 }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 900px; margin: 0 auto; padding: 40px 24px; display: grid; gap: 24px; }
-h1 { margin: 0; font-size: 1.9rem; }
-p { margin: 0; color: var(--muted); }
-.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-a.tarjeta, div.tarjeta { display: grid; gap: 6px; padding: 18px; border-radius: 12px; border: 1px solid var(--line);
-  background: var(--panel); color: inherit; text-decoration: none; }
-a.tarjeta:hover { border-color: var(--accent); }
-.tarjeta b { font-size: 1.1rem; }
-.tarjeta span { color: var(--muted); font-size: .92rem; }
-div.tarjeta { opacity: .55; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #0f1720; --superficie: #17212b; --hundido: #1e2a36; --linea: #2a3642;
+    --tinta: #e6edf3; --suave: #93a1af; --acento: #5aa2ff; --so: #66727f; --libre: #222e3a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 56px; display: grid; gap: 32px; }
+h1 { margin: 0 0 6px; font-size: 2rem; font-weight: 650; letter-spacing: -.02em; }
+.intro p { margin: 0; color: var(--suave); max-width: 62ch; }
+.tarjetas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 760px) { .tarjetas { grid-template-columns: 1fr; } }
+a.tarjeta { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 8px; padding: 0 0 18px; border-radius: 14px; border: 1px solid var(--linea);
+            background: var(--superficie); color: inherit; text-decoration: none; overflow: hidden; transition: border-color .2s, transform .2s; }
+a.tarjeta:hover { border-color: var(--acento); transform: translateY(-2px); }
+a.tarjeta:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+.dibujo { background: var(--hundido); padding: 18px 22px; border-bottom: 1px solid var(--linea); }
+.dibujo svg { display: block; width: 100%; height: auto; }
+.tarjeta h2 { margin: 4px 22px 0; font-size: 1.2rem; font-weight: 650; }
+.tarjeta .pregunta { margin: 0 22px; color: var(--tinta); }
+.tarjeta .detalle { margin: 0 22px; color: var(--suave); font-size: .9rem; }
+.tarjeta .abrir { margin: 4px 22px 0; color: var(--acento); font-weight: 600; font-size: .95rem; }
+.uso { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; color: var(--suave); font-size: .92rem; }
+@media (max-width: 760px) { .uso { grid-template-columns: 1fr; } }
+.uso b { display: block; color: var(--tinta); font-weight: 600; margin-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { a.tarjeta { transition: none; } a.tarjeta:hover { transform: none; } }
 </style>
 </head>
 <body>
 <main>
-  <div>
+  <div class="intro">
     <h1>Simuladores de Sistemas Operativos</h1>
-    <p>Ejemplos interactivos para acompañar la teoría: cambiá los datos y mirá cómo se comporta cada algoritmo.</p>
+    <p>Para acompañar la teoría en clase: cada simulador avanza de a un paso y explica por qué el algoritmo decide lo que decide.</p>
   </div>
+
   <div class="tarjetas">
     <a class="tarjeta" href="planificacion/">
-      <b>Planificación de procesos</b>
-      <span>FCFS, Prioridad, Round Robin, SPN y SRTN, con TIP, TFP, TCP y ráfagas de E/S.</span>
+      <div class="dibujo" aria-hidden="true">
+        <svg viewBox="0 0 300 92">
+          <g font-size="10" fill="var(--suave)"><text x="0" y="17">CPU</text><text x="0" y="41">A</text><text x="0" y="63">B</text><text x="0" y="85">C</text></g>
+          <g>
+            <rect x="28" y="6" width="66" height="16" rx="3" fill="var(--c0)"/><rect x="96" y="6" width="20" height="16" rx="3" fill="var(--c2)"/>
+            <rect x="118" y="6" width="86" height="16" rx="3" fill="var(--c1)"/><rect x="206" y="6" width="64" height="16" rx="3" fill="var(--c0)"/>
+            <rect x="28" y="30" width="66" height="16" rx="3" fill="var(--c0)"/><rect x="96" y="30" width="108" height="16" rx="3" fill="url(#rayas)"/>
+            <rect x="206" y="30" width="64" height="16" rx="3" fill="var(--c0)"/>
+            <rect x="50" y="52" width="66" height="16" rx="3" fill="var(--c1)" opacity=".25"/><rect x="118" y="52" width="86" height="16" rx="3" fill="var(--c1)"/>
+            <rect x="72" y="74" width="22" height="16" rx="3" fill="var(--c2)" opacity=".25"/><rect x="96" y="74" width="20" height="16" rx="3" fill="var(--c2)"/>
+          </g>
+          <defs><pattern id="rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="6" fill="var(--so)"/></pattern></defs>
+        </svg>
+      </div>
+      <h2>Planificación de procesos</h2>
+      <p class="pregunta">¿A quién le da la CPU el sistema operativo, y por qué?</p>
+      <p class="detalle">FCFS, Prioridad externa, Round Robin, SPN y SRTN, con ráfagas de E/S y los tiempos del SO (TIP, TCP, TFP).</p>
+      <span class="abrir">Abrir el simulador</span>
     </a>
+
     <a class="tarjeta" href="memoria/">
-      <b>Administración de memoria</b>
-      <span>Particiones dinámicas: first-fit, best-fit, next-fit y worst-fit, con fragmentación externa.</span>
+      <div class="dibujo" aria-hidden="true">
+        <svg viewBox="0 0 300 92">
+          <rect x="1" y="14" width="298" height="46" rx="8" fill="var(--libre)" stroke="var(--tinta)" stroke-width="2"/>
+          <rect x="2" y="15" width="90" height="44" rx="7" fill="var(--c0)"/>
+          <rect x="152" y="15" width="74" height="44" fill="var(--c1)"/>
+          <rect x="226" y="15" width="30" height="44" fill="var(--c2)"/>
+          <g font-size="13" font-weight="700" fill="#fff" text-anchor="middle"><text x="47" y="42">A</text><text x="189" y="42">C</text><text x="241" y="42">D</text></g>
+          <g font-size="10" fill="var(--suave)" text-anchor="middle"><text x="122" y="41">libre</text><text x="277" y="41">libre</text></g>
+          <g font-size="9" fill="var(--suave)"><text x="0" y="74">0</text><text x="86" y="74">30</text><text x="146" y="74">50</text><text x="284" y="74">100</text></g>
+          <g transform="translate(110 78)"><rect width="34" height="13" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="17" y="10" font-size="9" text-anchor="middle" fill="var(--tinta)">B 45</text></g>
+        </svg>
+      </div>
+      <h2>Particiones dinámicas</h2>
+      <p class="pregunta">¿En qué hueco entra cada trabajo, y cuándo la memoria libre no alcanza aunque sobre?</p>
+      <p class="detalle">First-fit, best-fit, next-fit y worst-fit, con fragmentación externa y una tanda de ejemplo en la que gana cada estrategia.</p>
+      <span class="abrir">Abrir el simulador</span>
     </a>
+
     <a class="tarjeta" href="memoria-virtual/">
-      <b>Memoria virtual</b>
-      <span>Reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado, anomalía de Belady) y traducción de direcciones con TLB.</span>
+      <div class="dibujo" aria-hidden="true">
+        <svg viewBox="0 0 300 92">
+          <g font-size="9" fill="var(--suave)" text-anchor="middle"><text x="40" y="10">marco 0</text><text x="110" y="10">marco 1</text><text x="180" y="10">marco 2</text></g>
+          <rect x="12" y="16" width="56" height="62" rx="9" fill="var(--superficie)" stroke="var(--linea)"/>
+          <rect x="82" y="16" width="56" height="62" rx="9" fill="var(--acento)"/>
+          <rect x="152" y="16" width="56" height="62" rx="9" fill="var(--superficie)" stroke="var(--linea)"/>
+          <g font-size="24" font-weight="700" text-anchor="middle"><text x="40" y="54" fill="var(--tinta)">2</text><text x="110" y="54" fill="#fff">0</text><text x="180" y="54" fill="var(--tinta)">3</text></g>
+          <g font-size="8" text-anchor="middle"><text x="40" y="70" fill="var(--suave)">R 1  M 0</text><text x="110" y="70" fill="#fff">sale la 1</text><text x="180" y="70" fill="var(--suave)">R 0  M 1</text></g>
+          <g font-size="11" text-anchor="middle"><rect x="218" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="228" y="30" fill="var(--tinta)">7</text><text x="228" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="242" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="252" y="30" fill="var(--tinta)">0</text><text x="252" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="266" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="276" y="30" fill="var(--tinta)">1</text><text x="276" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="218" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="228" y="66" fill="var(--tinta)">2</text><text x="228" y="75" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="242" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--tinta)"/><text x="252" y="66" fill="var(--tinta)">0</text><text x="252" y="75" font-size="7" font-weight="700" fill="#c0392b"></text><rect x="266" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="276" y="66" fill="var(--tinta)">3</text><text x="276" y="75" font-size="7" font-weight="700" fill="#c0392b">F</text></g>
+        </svg>
+      </div>
+      <h2>Memoria virtual</h2>
+      <p class="pregunta">¿Qué página sale cuando no hay marcos libres, y cuánto cuesta traducir una dirección?</p>
+      <p class="detalle">Óptimo, FIFO, LRU, Reloj y Reloj mejorado, con la anomalía de Belady; traducción de direcciones con TLB y tiempo de acceso efectivo.</p>
+      <span class="abrir">Abrir el simulador</span>
     </a>
+
     <a class="tarjeta" href="disco/">
-      <b>Planificación de disco</b>
-      <span>FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN y F-SCAN, con tiempo de acceso.</span>
+      <div class="dibujo" aria-hidden="true">
+        <svg viewBox="0 0 300 92">
+          <line x1="6" y1="12" x2="294" y2="12" stroke="var(--linea)" stroke-width="3" stroke-linecap="round"/>
+          <g fill="var(--c0)"><circle cx="40" cy="12" r="4"/><circle cx="66" cy="12" r="4"/><circle cx="150" cy="12" r="4"/><circle cx="232" cy="12" r="4"/><circle cx="280" cy="12" r="4"/></g>
+          <polyline points="100,28 66,42 40,56 150,70 232,84" fill="none" stroke="var(--acento)" stroke-width="2.5" stroke-linejoin="round"/>
+          <polyline points="232,84 280,92" fill="none" stroke="var(--acento)" stroke-width="2.5" stroke-dasharray="3 4"/>
+          <g fill="var(--acento)"><circle cx="66" cy="42" r="4"/><circle cx="40" cy="56" r="4"/><circle cx="150" cy="70" r="4"/><circle cx="232" cy="84" r="4"/></g>
+          <circle cx="100" cy="28" r="5" fill="var(--tinta)"/>
+        </svg>
+      </div>
+      <h2>Planificación de disco</h2>
+      <p class="pregunta">¿En qué orden atiende el brazo las peticiones, y cuánto tarda en total?</p>
+      <p class="detalle">FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN y F-SCAN, con el tiempo de acceso total calculado término a término.</p>
+      <span class="abrir">Abrir el simulador</span>
     </a>
+  </div>
+
+  <div class="uso">
+    <div><b>Avanzá de a un paso</b>Con Siguiente o las flechas del teclado. Cada paso dice qué pasa y por qué.</div>
+    <div><b>Cambiá los datos</b>Con "Editar datos", o cargá uno de los ejemplos preparados para clase.</div>
+    <div><b>Compará</b>Cada simulador corre todos sus algoritmos con los mismos datos y marca el mejor.</div>
   </div>
 </main>
 </body>
