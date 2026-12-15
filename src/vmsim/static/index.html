@@ -44,6 +44,8 @@ button:hover { border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
 button.principal { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 700; padding: 8px 22px; }
 #error { color: var(--error); font-weight: 600; margin: 0; min-height: 1.5em; }
+.ejemplos { max-width: 460px; }
+.ejemplos select { height: 38px; }
 
 .datos { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: end; }
 @media (max-width: 860px) { .datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .datos .ref { grid-column: 1 / -1; } }
@@ -116,7 +118,7 @@ table.marcos thead th.actual { outline: none; color: var(--accent); }
   <section>
     <h2>Datos</h2>
     <div class="datos">
-      <label class="ref">Cadena de referencias (marcá las escrituras con w: <code>3w</code>)
+      <label class="ref"><span>Cadena de referencias (marcá las escrituras con w, por ejemplo <code>3w</code>)</span>
         <input id="referencias" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1">
       </label>
       <label>Marcos
@@ -133,6 +135,10 @@ table.marcos thead th.actual { outline: none; color: var(--accent); }
       </label>
       <button class="principal" id="simular">Simular</button>
     </div>
+    <label class="ejemplos">Ejemplos para clase
+      <select id="ejemplo"><option value="">Cargar ejemplo…</option></select>
+    </label>
+    <div id="conclusion" class="explicacion" hidden></div>
     <p id="error" role="alert"></p>
     <p class="nota">Se recalcula al cambiar cualquier dato. Los fallos con marcos todavía vacíos cuentan como fallos; los reemplazos son los fallos que expulsan una página. Expulsar una página modificada (escrita) obliga a escribirla en disco.</p>
   </section>
@@ -465,6 +471,35 @@ function describirBelady(c) {
     : "En esta cadena ningún algoritmo presenta la anomalía de Belady (probá FIFO con 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5).";
 }
 
+// ---------- Ejemplos para clase ----------
+
+let ejemplos = [];
+
+async function traerEjemplos() {
+  try {
+    ejemplos = await (await fetch("api/ejemplos")).json();
+  } catch (error) {
+    return;
+  }
+  $("ejemplo").innerHTML = '<option value="">Cargar ejemplo…</option>' +
+    ejemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
+}
+
+function cargarEjemplo(indice) {
+  const ejemplo = ejemplos[indice];
+  if (!ejemplo) return;
+  CAMPOS.forEach((c) => { $(c).value = ejemplo.datos[c]; });
+  const gana = ejemplo.ganadores.length ? `Gana (menos fallos, sin contar el Óptimo): ${ejemplo.ganadores.map(escapar).join(", ")}. ` : "";
+  $("conclusion").innerHTML = `<b class="titulo">${escapar(ejemplo.nombre)}</b><span>${gana}${escapar(ejemplo.conclusion)}</span>`;
+  $("conclusion").hidden = false;
+  simular();
+}
+
+$("ejemplo").addEventListener("change", (e) => {
+  cargarEjemplo(e.target.value);
+  e.target.value = "";
+});
+
 // ---------- Recordar los datos ----------
 
 function guardar() {
@@ -481,7 +516,7 @@ function recuperar() {
 // ---------- Conexiones ----------
 
 $("simular").addEventListener("click", simular);
-CAMPOS.forEach((id) => $(id).addEventListener("input", simularPronto));
+CAMPOS.forEach((id) => $(id).addEventListener("input", () => { $("conclusion").hidden = true; simularPronto(); }));
 $("paso").addEventListener("input", (e) => { detener(); irA(Number(e.target.value)); });
 $("inicio").addEventListener("click", () => { detener(); irA(0); });
 $("atras").addEventListener("click", () => { detener(); irA(actual - 1); });
@@ -494,6 +529,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") { detener(); irA(actual + 1); }
 });
 recuperar();
+traerEjemplos();
 simular();
 </script>
 </body>

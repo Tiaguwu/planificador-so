@@ -1,6 +1,7 @@
 """JSON para la página de memoria virtual: simular un algoritmo y comparar los cinco."""
 
 from vmsim import algoritmos
+from vmsim.ejemplos import EJEMPLOS
 from vmsim.modelo import Referencia, leer_referencias
 
 ALGORITMOS = {
@@ -53,6 +54,19 @@ def comparar(datos):
             "curva": [funcion(referencias, n).fallos for n in range(1, hasta + 1)],
         })
     return {"comparacion": comparacion, "marcos": marcos, "curva_marcos": list(range(1, hasta + 1))}
+
+
+def ejemplos():
+    """Los ejemplos para la página, con el nombre visible de los ganadores (VM-14)."""
+    return [
+        {
+            "nombre": e["nombre"],
+            "datos": e["datos"],
+            "ganadores": [ALGORITMOS[c][0] for c in ALGORITMOS if c in e.get("ganadores", ())],
+            "conclusion": e["conclusion"],
+        }
+        for e in EJEMPLOS
+    ]
 
 
 # ---------- Lectura de datos ----------

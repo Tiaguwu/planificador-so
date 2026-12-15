@@ -241,6 +241,18 @@ Simula el reemplazo de páginas de un proceso con una cantidad fija de marcos. S
 - **Paso a paso** (botones o flechas ← →): qué pasó en cada referencia y **por qué salió esa víctima**. Por ejemplo, en FIFO cuándo entró cada página, en LRU cuándo se usó por última vez, en el Óptimo cuándo se vuelve a usar y, en los relojes, cada marco que miró el puntero y qué hizo con sus bits.
 - **Comparación** de los cinco algoritmos y una **curva de fallos según la cantidad de marcos**, que avisa si aparece la anomalía de Belady.
 
+### Ejemplos
+
+El selector **Ejemplos para clase** carga una cadena en la que gana cada algoritmo real (el de menos fallos; el Óptimo no compite, es la vara) y explica por qué:
+
+| Ejemplo | Gana | La idea |
+|---|---|---|
+| Rachas que no vuelven | FIFO | la que entró primero es la que menos se necesita |
+| Localidad | LRU | conserva las páginas que se usan una y otra vez |
+| La aproximación ayuda | Reloj | el bit R le da otra oportunidad a la página que se vuelve a pedir |
+| Páginas escritas | Reloj mejorado | prefiere sacar páginas limpias: menos fallos y ninguna escritura a disco |
+| Anomalía de Belady | — | FIFO hace 9 fallos con 3 marcos y 10 con 4 |
+
 ### Criterios de la simulación
 
 - **Fallos:** los fallos con marcos vacíos cuentan como fallos; aparte se cuentan los reemplazos.
