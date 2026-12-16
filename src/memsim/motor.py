@@ -81,6 +81,8 @@ class Motor:
         self._fin_pendientes = []
         self._terminados = 0
         self._fragmentacion = 0
+        self._libre_acumulado = 0      # memoria libre sumada desde que entró el primero
+        self._entro_alguno = False
         self._historial = []
 
     @property
@@ -158,6 +160,9 @@ class Motor:
             id_particion = self._estrategia.elegir(self._tabla.particiones, trabajo.memoria)
             self._tabla.asignar(id_particion, trabajo.nombre, trabajo.memoria)
             self._registrar(TipoEvento.SELECCION, trabajo, id_particion, con_tabla=True, huecos=huecos)
+            # Cada vez que entra un trabajo, el índice queda en lo sumado hasta acá: al final, hasta que entró el último
+            self._fragmentacion = self._libre_acumulado
+            self._entro_alguno = True
             self._seleccionando = False
             self._estados[trabajo.nombre] = EstadoTrabajo.CARGANDO
             self._encolar_tarea(TipoTarea.CARGA, trabajo)
@@ -176,8 +181,9 @@ class Motor:
     def _ejecutar_intervalo(self):
         self._anotar_tick()
 
-        if self._cola and not self._entra(self._cola[0]):
-            self._fragmentacion += sum(p.tamanio for p in self._tabla.particiones if p.libre)
+        # ME-11: desde que entra el primer trabajo, se suma la memoria libre de cada intervalo
+        if self._entro_alguno:
+            self._libre_acumulado += sum(p.tamanio for p in self._tabla.particiones if p.libre)
 
         if self._tareas:
             self._tareas[0].restante -= 1

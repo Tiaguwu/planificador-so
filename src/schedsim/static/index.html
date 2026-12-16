@@ -6,16 +6,16 @@
 <title>Planificación de procesos · Simuladores de SO</title>
 <style>
 :root {
-  --fondo: #f3f5f8; --superficie: #ffffff; --hundido: #eaeef3; --linea: #d9dfe6;
-  --tinta: #15202b; --suave: #5e6b78; --acento: #1f6feb; --error: #b42318;
-  --so: #8a96a3; --libre: #e3e8ee;
+  --fondo: #FDF4F6; --superficie: #ffffff; --hundido: #FBE7EC; --linea: #F2CDD6;
+  --tinta: #3B1854; --suave: #7D5A8C; --acento: #6A2C91; --error: #B83B7E;
+  --so: #B8A1E3; --libre: #F7E3E9;
   --radio: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #0f1720; --superficie: #17212b; --hundido: #1e2a36; --linea: #2a3642;
-    --tinta: #e6edf3; --suave: #93a1af; --acento: #5aa2ff; --error: #ff8a80;
-    --so: #66727f; --libre: #222e3a;
+    --fondo: #1A0B26; --superficie: #25122F; --hundido: #301A40; --linea: #4B2C60;
+    --tinta: #FADADD; --suave: #C3A9D6; --acento: #9B5DE5; --error: #F4A6B8;
+    --so: #6E5687; --libre: #351F45;
   }
 }
 * { box-sizing: border-box; }
@@ -171,8 +171,8 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .quantum i.ahora b { position: absolute; inset: 0; background: var(--tinta); transform-origin: left; }
 
 /* ---------- Cabecera (15/12/2026): volver, tira de datos y Editar datos ---------- */
-:root { --mejor: #7c4dcc; }
-@media (prefers-color-scheme: dark) { :root { --mejor: #b99af5; } }
+:root { --mejor: #9B5DE5; }
+@media (prefers-color-scheme: dark) { :root { --mejor: #B8A1E3; } }
 .barra-superior { padding: 14px 24px 12px; gap: 12px 16px; }
 a.volver { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 10px; border: 1px solid var(--linea); border-radius: 999px;
             background: var(--superficie); color: var(--suave); font-size: .88rem; font-weight: 550; text-decoration: none; transition: background .15s, color .15s, border-color .15s; }
@@ -330,7 +330,7 @@ import { animate, createTimeline } from "../static/vendor/anime.esm.min.js";
 
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLORES = ["#2e7dd7", "#d9622b", "#2e9e6a", "#8e5bd0", "#b8921a", "#d04e8a", "#1c9aa6", "#7a7f2e"];
+const COLORES = ["#D94E86", "#6A2C91", "#9B5DE5", "#EB7A8B", "#B83B7E", "#A6689E", "#B8A1E3", "#F4A6B8"];
 const NOMBRES_POLITICA = { a: "FCFS", b: "Prioridad externa", c: "Round Robin", d: "SPN", e: "SRTN" };
 const TAREAS = { TIP: "incorporar", TCP: "cambio de contexto para", TFP: "finalizar" };
 

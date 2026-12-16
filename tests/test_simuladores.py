@@ -47,7 +47,7 @@ def test_memoria_simular(cliente):
     respuesta = cliente.post("/memoria/api/simular", json=MEMORIA)
 
     assert respuesta.status_code == 200
-    assert respuesta.get_json()["metricas"]["fragmentacion"] == 240
+    assert respuesta.get_json()["metricas"]["fragmentacion"] == 340
 
 
 def test_memoria_datos_invalidos(cliente):

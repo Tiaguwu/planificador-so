@@ -6,14 +6,14 @@
 <title>Simuladores de Sistemas Operativos</title>
 <style>
 :root {
-  --fondo: #f3f5f8; --superficie: #ffffff; --hundido: #eaeef3; --linea: #d9dfe6;
-  --tinta: #15202b; --suave: #5e6b78; --acento: #1f6feb; --so: #8a96a3; --libre: #e3e8ee;
-  --c0: #2e7dd7; --c1: #d9622b; --c2: #2e9e6a; --c3: #8e5bd0;
+  --fondo: #FDF4F6; --superficie: #ffffff; --hundido: #FBE7EC; --linea: #F2CDD6;
+  --tinta: #3B1854; --suave: #7D5A8C; --acento: #6A2C91; --so: #B8A1E3; --libre: #F7E3E9;
+  --c0: #D94E86; --c1: #6A2C91; --c2: #9B5DE5; --c3: #EB7A8B;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #0f1720; --superficie: #17212b; --hundido: #1e2a36; --linea: #2a3642;
-    --tinta: #e6edf3; --suave: #93a1af; --acento: #5aa2ff; --so: #66727f; --libre: #222e3a;
+    --fondo: #1A0B26; --superficie: #25122F; --hundido: #301A40; --linea: #4B2C60;
+    --tinta: #FADADD; --suave: #C3A9D6; --acento: #9B5DE5; --so: #6E5687; --libre: #351F45;
   }
 }
 * { box-sizing: border-box; }
@@ -92,11 +92,11 @@ a.tarjeta:focus-visible { outline: 3px solid var(--acento); outline-offset: 3px;
         <svg viewBox="0 0 300 92">
           <g font-size="9" fill="var(--suave)" text-anchor="middle"><text x="40" y="10">marco 0</text><text x="110" y="10">marco 1</text><text x="180" y="10">marco 2</text></g>
           <rect x="12" y="16" width="56" height="62" rx="9" fill="var(--superficie)" stroke="var(--linea)"/>
-          <rect x="82" y="16" width="56" height="62" rx="9" fill="var(--acento)"/>
+          <rect x="82" y="16" width="56" height="62" rx="9" fill="#B83B7E"/>
           <rect x="152" y="16" width="56" height="62" rx="9" fill="var(--superficie)" stroke="var(--linea)"/>
           <g font-size="24" font-weight="700" text-anchor="middle"><text x="40" y="54" fill="var(--tinta)">2</text><text x="110" y="54" fill="#fff">0</text><text x="180" y="54" fill="var(--tinta)">3</text></g>
           <g font-size="8" text-anchor="middle"><text x="40" y="70" fill="var(--suave)">R 1  M 0</text><text x="110" y="70" fill="#fff">sale la 1</text><text x="180" y="70" fill="var(--suave)">R 0  M 1</text></g>
-          <g font-size="11" text-anchor="middle"><rect x="218" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="228" y="30" fill="var(--tinta)">7</text><text x="228" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="242" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="252" y="30" fill="var(--tinta)">0</text><text x="252" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="266" y="16" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="276" y="30" fill="var(--tinta)">1</text><text x="276" y="39" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="218" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="228" y="66" fill="var(--tinta)">2</text><text x="228" y="75" font-size="7" font-weight="700" fill="#c0392b">F</text><rect x="242" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--tinta)"/><text x="252" y="66" fill="var(--tinta)">0</text><text x="252" y="75" font-size="7" font-weight="700" fill="#c0392b"></text><rect x="266" y="52" width="20" height="26" rx="4" fill="var(--superficie)" stroke="var(--linea)"/><text x="276" y="66" fill="var(--tinta)">3</text><text x="276" y="75" font-size="7" font-weight="700" fill="#c0392b">F</text></g>
+          <g font-size="11" font-weight="600" text-anchor="middle"><rect x="218" y="15" width="20" height="24" rx="5" fill="#FBE0E8" stroke="#B83B7E" stroke-width="1"/><text x="228" y="31" fill="#B83B7E">7</text><rect x="242" y="15" width="20" height="24" rx="5" fill="#FBE0E8" stroke="#B83B7E" stroke-width="1"/><text x="252" y="31" fill="#B83B7E">0</text><rect x="266" y="15" width="20" height="24" rx="5" fill="#FBE0E8" stroke="#B83B7E" stroke-width="1"/><text x="276" y="31" fill="#B83B7E">1</text><rect x="218" y="51" width="20" height="24" rx="5" fill="#FBE0E8" stroke="#B83B7E" stroke-width="1"/><text x="228" y="67" fill="#B83B7E">2</text><rect x="242" y="51" width="20" height="24" rx="5" fill="#DDF0E8" stroke="var(--tinta)" stroke-width="2"/><text x="252" y="67" fill="#3E8E73">0</text><rect x="266" y="51" width="20" height="24" rx="5" fill="#FBE0E8" stroke="#B83B7E" stroke-width="1"/><text x="276" y="67" fill="#B83B7E">3</text></g>
         </svg>
       </div>
       <h2>Memoria virtual</h2>

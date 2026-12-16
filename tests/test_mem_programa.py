@@ -44,4 +44,4 @@ def test_ejecutar_tanda_escribe_los_dos_archivos(tmp_path):
     eventos = (tmp_path / "tanda1_eventos.txt").read_text(encoding="utf-8")
     assert eventos.startswith("t=  0 | A | arriba al sistema")
     assert (tmp_path / "tanda1_resultados.txt").read_text(encoding="utf-8") == resultados
-    assert "Índice de fragmentación externa = 80" in resultados
+    assert "Índice de fragmentación externa = 120" in resultados

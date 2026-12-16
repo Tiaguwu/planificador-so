@@ -28,7 +28,7 @@ def test_escenario_1_sin_tiempos_del_so():
         (5, "FIN_TRABAJO", "B", None),
         (5, "LIBERACION", "B", None),
     ]
-    assert motor.fragmentacion == 80
+    assert motor.fragmentacion == 120
 
 
 def test_escenario_1_fotos_de_la_tabla():
@@ -63,7 +63,7 @@ def test_escenario_2_con_tiempos_del_so():
         (12, "FIN_TRABAJO", "B", None),
         (13, "LIBERACION", "B", None),
     ]
-    assert motor.fragmentacion == 240
+    assert motor.fragmentacion == 340
 
 
 def test_trabajo_mas_grande_que_la_memoria():
@@ -107,7 +107,7 @@ def test_una_asignacion_por_tick_aunque_los_tiempos_del_so_sean_0():
 
     assert ticks(TipoEvento.SELECCION) == [("A", 0), ("B", 1), ("C", 2)]
     assert ticks(TipoEvento.LIBERACION) == [("A", 3), ("B", 4), ("C", 5)]
-    assert motor.fragmentacion == 0
+    assert motor.fragmentacion == 140
 
 
 def test_la_liberacion_no_ocupa_el_turno_de_asignacion():

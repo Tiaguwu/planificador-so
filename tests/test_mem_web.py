@@ -14,7 +14,7 @@ def test_simular_devuelve_todo_y_es_json():
     json.dumps(resultado)
     assert set(resultado) == {"memoria", "trabajos", "eventos", "historial", "metricas"}
     assert resultado["metricas"]["retorno_tanda"] == 13
-    assert resultado["metricas"]["fragmentacion"] == 240
+    assert resultado["metricas"]["fragmentacion"] == 340
 
 
 def test_simular_eventos_con_tabla_e_historial():
