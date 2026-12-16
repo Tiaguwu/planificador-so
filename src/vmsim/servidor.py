@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request, send_from_directory
 
 from vmsim.web import comparar, ejemplos, ejemplos_traduccion, simular, traducir_accesos
+from vmsim.web_tablas import ejemplos_tablas, traducir_tablas
 
 bp = Blueprint("memoria_virtual", __name__, static_folder="static")
 
@@ -33,6 +34,16 @@ def api_traducir():
 @bp.get("/api/ejemplos-traduccion")
 def api_ejemplos_traduccion():
     return jsonify(ejemplos_traduccion())
+
+
+@bp.post("/api/tablas")
+def api_tablas():
+    return _responder(traducir_tablas(request.get_json(silent=True) or {}))
+
+
+@bp.get("/api/ejemplos-tablas")
+def api_ejemplos_tablas():
+    return jsonify(ejemplos_tablas())
 
 
 def _responder(resultado):
