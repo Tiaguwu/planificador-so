@@ -307,6 +307,26 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
 .fila-comp .mejor { color: var(--mejor); font-weight: 650; }
 @media (max-width: 640px) { .resumen { width: calc(100% - 24px); } .sep { display: none; } }
 
+/* ---------- Paginación y segmentación con tablas dadas (VM-32) ---------- */
+.etapas.tb { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.etapa.no-llega { opacity: .35; }
+.etapa.no-llega h3::after { content: "no se llega"; font-size: .72rem; font-weight: 500; color: var(--suave); }
+.etapa td.mal { box-shadow: inset 0 0 0 2px var(--fallo); color: var(--fallo); font-weight: 700; background: color-mix(in srgb, var(--fallo) 10%, var(--superficie)); }
+.etapa .tabla-larga { max-height: 210px; overflow-y: auto; }
+.etapa .valor-grande { font-size: 1.3rem; font-weight: 700; }
+.etapa code.cuenta { font: .95rem/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre; background: var(--hundido); border-radius: 8px; padding: 6px 10px; display: block; overflow-x: auto; }
+.etapa .compara { font-size: 1.05rem; font-weight: 700; }
+.etapa .compara.si { color: var(--ok); }
+.etapa .compara.no { color: var(--fallo); }
+.bits-m { color: var(--mejor); font-weight: 700; background: color-mix(in srgb, var(--mejor) 18%, transparent); border-radius: 4px; padding: 0 1px; }
+.etapas.tb .insignia { white-space: nowrap; }
+.etapa.no-llega h3::after { white-space: nowrap; }
+.campos-tb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; }
+@media (max-width: 760px) { .campos-tb { grid-template-columns: 1fr; } }
+.campos-tb label { display: grid; gap: 4px; }
+.campos-tb label > span { font-weight: 600; }
+.campos-tb small { color: var(--suave); font-size: .8rem; }
+.campos-tb textarea { min-height: 110px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -318,6 +338,7 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
     <div class="modos" role="tablist" aria-label="Qué simular">
       <button role="tab" id="modoReemplazo" aria-selected="true">Reemplazo de páginas</button>
       <button role="tab" id="modoTraduccion" aria-selected="false">Traducción con TLB</button>
+      <button role="tab" id="modoTablas" aria-selected="false">Paginación y segmentación</button>
     </div>
   </div>
 
@@ -378,6 +399,43 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
     </section>
     <div class="ejemplo" id="t_conclusion" hidden></div>
     <p id="t_error" class="error" role="alert" style="color:var(--error);font-weight:600;max-width:1240px;margin:0 auto;padding:0 24px"></p>
+  </div>
+
+  <div id="cabTablas" hidden>
+    <div class="resumen">
+      <div class="controles">
+        <select id="tb_ejemplo" class="ejemplos-sel" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
+        <label class="politica">Caso
+          <select id="tb_modo">
+            <option value="paginacion">Paginación</option>
+            <option value="segmentacion">Segmentación</option>
+            <option value="segmentada">Segmentación paginada</option>
+          </select>
+        </label>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="datos"><span id="resumenTablas"></span></div>
+      <button class="editar" id="editarTb" aria-expanded="false">Editar tablas</button>
+    </div>
+    <section class="editor-simple" id="editorTb" hidden>
+      <div class="campos-tb">
+        <label><span id="tb_tablaTitulo">Tabla</span>
+          <textarea id="tb_tablaTexto" spellcheck="false"></textarea>
+          <small id="tb_tablaAyuda"></small>
+        </label>
+        <label><span>Direcciones lógicas</span>
+          <textarea id="tb_direcciones" spellcheck="false"></textarea>
+          <small id="tb_dirAyuda"></small>
+        </label>
+      </div>
+      <label class="politica" id="tb_tamanioCampo">Tamaño de página
+        <select id="tb_tamanio"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option><option>8192</option></select>
+        <small class="nota" style="margin:0">en bytes: define cuántos bits son desplazamiento</small>
+      </label>
+      <p class="nota">Sin memoria virtual ni TLB: las tablas ya están dadas y se sigue el camino de cada dirección. Si una dirección no se puede traducir, se muestra por qué y se sigue con la próxima.</p>
+    </section>
+    <div class="ejemplo" id="tb_conclusion" hidden></div>
+    <p id="tb_error" role="alert" style="color:var(--error);font-weight:600;max-width:1240px;margin:0 auto;padding:0 24px"></p>
   </div>
 </header>
 
@@ -486,6 +544,40 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
   <div id="vistaTae" class="resultados" hidden>
     <section class="panel tanda"><div class="grandes" id="t_indicadores"></div></section>
     <section class="panel tanda"><div class="cuenta-tae" id="t_tae"></div></section>
+  </div>
+  <!-- ===== Paginación y segmentación ===== -->
+  <div id="vistaTb" hidden>
+    <div class="simulacion">
+      <section class="panel escenario camino" aria-label="El camino de la dirección">
+        <div class="direccion" id="tb_dirZona">
+          <span class="nota" id="tb_tipo"></span>
+          <span class="grande num" id="tb_logica"></span>
+          <span class="binario" id="tb_binario"></span>
+          <span class="nota" id="tb_partes"></span>
+        </div>
+        <div class="etapas tb" id="tb_etapas"></div>
+      </section>
+      <section class="panel explicacion" aria-live="polite">
+        <div class="reloj"><span>Dirección <b class="num" id="tb_instante">1</b></span><span class="num" id="tb_deCuantos"></span></div>
+        <h2 id="tb_titulo"></h2>
+        <div id="tb_detalle"></div>
+        <div class="navegacion">
+          <button id="tb_atras" title="Dirección anterior (←)">Anterior</button>
+          <button class="principal" id="tb_adelante" title="Dirección siguiente (→)">Siguiente</button>
+          <button id="tb_play">Reproducir</button>
+        </div>
+      </section>
+    </div>
+    <section class="panel gantt-panel">
+      <div class="gantt-cabeza">
+        <h2>Todas las direcciones</h2>
+        <input type="range" id="tb_paso" min="0" value="0" aria-label="Dirección">
+        <button class="chico" id="tb_inicio">Volver al inicio</button>
+        <button class="chico" id="tb_fin">Ver completo</button>
+      </div>
+      <div class="gantt-caja"><table class="accesos num" id="tb_tabla"></table></div>
+      <p class="nota" id="tb_nota"></p>
+    </section>
   </div>
 </main>
 
@@ -1129,18 +1221,359 @@ function recuperarT() {
   } catch (e) { /* sin almacenamiento */ }
 }
 
+// ===================== Paginación y segmentación con tablas dadas (VM-32) =====================
+
+const TB_POR_DEFECTO = {
+  paginacion: { tamanio: "1024", tabla: "5, 2, 7, -", direcciones: "2100, 0, 1023, 1024, 3500" },
+  segmentacion: { tamanio: "1024", tabla: "1400, 1000\n6300, 400\n4300, 400\n3200, 1100\n4700, 1000",
+                  direcciones: "(2, 53), (3, 852), (1, 399), (1, 400), (0, 1222), (7, 1)" },
+  segmentada: { tamanio: "1024", tabla: "3000 | 4, 9, 1\n1024 | -", direcciones: "(0, 2100), (0, 500), (0, 3000), (1, 10), (2, 0)" },
+};
+const TB_AYUDA = {
+  paginacion: ["Tabla de páginas", "El marco de cada página, en orden (página 0, 1, 2…), separados por comas. Un guion (-) si la página no está en memoria.",
+               "En decimal, en hexadecimal con 0x o en binario con 0b, separadas por comas."],
+  segmentacion: ["Tabla de segmentos", "Un renglón por segmento (0, 1, 2…) con su base y su límite, en bytes. Ej.: 1400, 1000",
+                 "Como (segmento, desplazamiento), separadas por comas. Ej.: (2, 53), (0, 1222)"],
+  segmentada: ["Tabla de segmentos y sus páginas", "Un renglón por segmento: el límite en bytes, una barra | y los marcos de sus páginas (- si no está). Ej.: 3000 | 4, 9, 1",
+               "Como (segmento, desplazamiento): el desplazamiento se parte después en página y desplazamiento."],
+};
+const TB_CORTO = { SEGMENTO_INEXISTENTE: "segmento inexistente", FUERA_DE_LIMITE: "fuera del límite", PAGINA_NO_PRESENTE: "fallo de página" };
+let tbModo = "paginacion";
+let tbEstado = JSON.parse(JSON.stringify(TB_POR_DEFECTO));
+let tb = null;
+let tbActual = 0;
+let tbReproduciendo = null;
+let tbEjemplos = [];
+let animacionTb = null;
+
+const hx = (n) => "0x" + n.toString(16).toUpperCase();
+
+function guardarCamposTb() {
+  tbEstado[tbModo] = { tamanio: $("tb_tamanio").value, tabla: $("tb_tablaTexto").value, direcciones: $("tb_direcciones").value };
+}
+
+function ponerCamposTb() {
+  const e = tbEstado[tbModo];
+  $("tb_modo").value = tbModo;
+  $("tb_tamanio").value = e.tamanio;
+  $("tb_tablaTexto").value = e.tabla;
+  $("tb_direcciones").value = e.direcciones;
+  const [titulo, ayudaTabla, ayudaDir] = TB_AYUDA[tbModo];
+  $("tb_tablaTitulo").textContent = titulo;
+  $("tb_tablaAyuda").textContent = ayudaTabla;
+  $("tb_dirAyuda").textContent = ayudaDir;
+  $("tb_tamanioCampo").hidden = tbModo === "segmentacion";
+}
+
+function datosTb() {
+  const e = tbEstado[tbModo];
+  const d = { modo: tbModo, direcciones: e.direcciones };
+  if (tbModo !== "segmentacion") d.tamanio_pagina = e.tamanio;
+  d[tbModo === "paginacion" ? "paginas" : "segmentos"] = e.tabla;
+  return d;
+}
+
+function guardarTb() { try { localStorage.setItem("vmsim-tablas", JSON.stringify({ modo: tbModo, estado: tbEstado })); } catch (e) { /* sin almacenamiento */ } }
+
+function recuperarTb() {
+  try {
+    const g = JSON.parse(localStorage.getItem("vmsim-tablas") || "null");
+    if (g && TB_POR_DEFECTO[g.modo]) { tbModo = g.modo; tbEstado = { ...tbEstado, ...g.estado }; }
+  } catch (e) { /* sin almacenamiento */ }
+  ponerCamposTb();
+}
+
+async function traducirTb() {
+  detenerTb();
+  guardarCamposTb();
+  guardarTb();
+  const r = await pedir("api/tablas", datosTb());
+  if (r.error) { $("tb_error").textContent = r.error; return; }
+  $("tb_error").textContent = "";
+  tb = r;
+  $("tb_paso").max = r.direcciones.length - 1;
+  const n = r.direcciones.length;
+  let datosTexto = `${n} ${n === 1 ? "dirección" : "direcciones"}: ${r.validas} ${r.validas === 1 ? "válida" : "válidas"}, ${r.invalidas} con error. `;
+  if (r.modo === "paginacion") datosTexto += `Páginas de ${r.tamanio_pagina} bytes (${r.bits_desplazamiento} bits de desplazamiento); la tabla tiene ${r.paginas.length} páginas.`;
+  else if (r.modo === "segmentacion") datosTexto += `${r.segmentos.length} segmentos con base y límite.`;
+  else datosTexto += `${r.segmentos.length} segmentos, cada uno con su tabla de páginas; páginas de ${r.tamanio_pagina} bytes (${r.bits_desplazamiento} bits de desplazamiento).`;
+  $("resumenTablas").textContent = datosTexto;
+  $("tb_nota").innerHTML = r.modo === "segmentacion"
+    ? "La física se calcula sumando la base: las bases pueden ser cualquier número. Hacé clic en una fila para ir a esa dirección."
+    : '<span class="bits-p">Bits de la página</span>, <span class="bits-m">bits del marco</span> y <span class="bits-d">bits del desplazamiento</span>, que pasan tal cual a la dirección física. Hacé clic en una fila para ir a esa dirección.';
+  tbActual = 0;
+  irATb(0, { animar: false });
+}
+
+let tbTemporizador = null;
+function traducirTbPronto() { clearTimeout(tbTemporizador); tbTemporizador = setTimeout(traducirTb, 350); }
+
+// Bits de página y de marco con el mismo ancho, para que se vea qué se reemplaza
+function anchoPagina() {
+  const tablas = tb.modo === "paginacion" ? [tb.paginas] : (tb.segmentos || []).map((s) => s.paginas || []);
+  const numeros = [1];
+  tablas.forEach((t) => { numeros.push(t.length - 1); t.forEach((m) => { if (m !== null) numeros.push(m); }); });
+  tb.direcciones.forEach((d) => { if (d.pagina !== null) numeros.push(d.pagina); });
+  return Math.max(...numeros).toString(2).length;
+}
+
+function binarioPagDesp(pagina, desplazamiento, claseArriba = "bits-p") {
+  return `<span class="${claseArriba}">${pagina.toString(2).padStart(anchoPagina(), "0")}</span>` +
+         `<span class="bits-d">${desplazamiento.toString(2).padStart(tb.bits_desplazamiento, "0")}</span>`;
+}
+
+function logicaTexto(d) {
+  return tb.modo === "paginacion" ? `${d.logica}` : `(${d.logica[0]}, ${d.logica[1]})`;
+}
+
+function etapaHtml(titulo, insignia, cuerpo, llega) {
+  const ins = insignia === null ? "" : `<span class="insignia ${insignia[0] ? "si" : "no"}">${insignia[1]}</span>`;
+  return `<div class="etapa${llega ? "" : " no-llega"}"><h3>${titulo} ${llega ? ins : ""}</h3>${cuerpo}</div>`;
+}
+
+function tablaPaginasHtml(paginas, pagina, valida) {
+  const filas = paginas.map((m, p) => {
+    const clase = p === pagina ? (valida ? "usada" : "mal") : "";
+    return `<tr><th>${p}</th><td class="${clase}">${m === null ? "–" : m}</td></tr>`;
+  }).join("");
+  const fuera = pagina !== null && pagina >= paginas.length ? `<tr><th>${pagina}</th><td class="mal">no figura</td></tr>` : "";
+  return `<div class="tabla-larga"><table><tr><th>Pág.</th><th>Marco</th></tr>${filas}${fuera}</table></div>`;
+}
+
+function fisicaYuxtapuestaHtml(d) {
+  const t = tb.tamanio_pagina;
+  return `<span class="valor-grande num">${d.fisica} <small class="nota">(${hx(d.fisica)})</small></span>
+    <span class="binario" style="font-size:.95rem">${binarioPagDesp(d.marco, d.desplazamiento, "bits-m")}</span>
+    <span class="nota">se pega el <span class="bits-m">marco ${d.marco}</span> con el <span class="bits-d">desplazamiento ${d.desplazamiento}</span> = ${d.marco} × ${t} + ${d.desplazamiento}</span>`;
+}
+
+function dibujarEscenarioTb() {
+  const d = tb.direcciones[tbActual];
+  const etapas = [];
+  if (tb.modo === "paginacion") {
+    $("tb_tipo").textContent = "Dirección lógica";
+    $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
+    $("tb_binario").innerHTML = binarioPagDesp(d.pagina, d.desplazamiento);
+    $("tb_partes").innerHTML = `<span class="bits-p">página ${d.pagina}</span> y <span class="bits-d">desplazamiento ${d.desplazamiento}</span>: ${d.logica} / ${tb.tamanio_pagina} = ${d.pagina}, resto ${d.desplazamiento}`;
+    const presente = d.error === null;
+    etapas.push(etapaHtml("1. Tabla de páginas", [presente, presente ? `marco ${d.marco}` : "no está"], tablaPaginasHtml(tb.paginas, d.pagina, presente), true));
+    etapas.push(etapaHtml("2. Dirección física", null, presente ? fisicaYuxtapuestaHtml(d) : "", presente));
+  } else {
+    $("tb_tipo").textContent = "Dirección lógica (segmento, desplazamiento)";
+    $("tb_logica").textContent = logicaTexto(d);
+    $("tb_binario").innerHTML = "";
+    $("tb_partes").textContent = `segmento ${d.segmento}, desplazamiento ${d.desplazamiento}: ya viene partida`;
+    const existe = d.error !== "SEGMENTO_INEXISTENTE";
+    const filas = tb.segmentos.map((s, n) => {
+      const clase = n === d.segmento ? "usada" : "";
+      const resto = tb.modo === "segmentacion" ? `<td class="${clase}">${s.base}</td><td class="${clase}">${s.limite}</td>`
+        : `<td class="${clase}">${s.limite}</td><td class="${clase}">${s.paginas.length}</td>`;
+      return `<tr><th>${n}</th>${resto}</tr>`;
+    }).join("") + (existe ? "" : `<tr><th>${d.segmento}</th><td class="mal" colspan="2">no existe</td></tr>`);
+    const cab = tb.modo === "segmentacion" ? "<th>Base</th><th>Límite</th>" : "<th>Límite</th><th>Págs.</th>";
+    etapas.push(etapaHtml("1. Tabla de segmentos", [existe, existe ? "está" : "no existe"],
+      `<div class="tabla-larga"><table><tr><th>Seg.</th>${cab}</tr>${filas}</table></div>`, true));
+    const dentro = existe && d.error !== "FUERA_DE_LIMITE";
+    etapas.push(etapaHtml("2. Límite", [dentro, dentro ? "dentro" : "se pasa"],
+      existe ? `<span class="compara ${dentro ? "si" : "no"} num">${d.desplazamiento} ${dentro ? "<" : "≥"} ${d.limite}</span>
+               <span class="nota">${dentro ? "el desplazamiento cae dentro del segmento" : "error de direccionamiento (trap)"}</span>` : "", existe));
+    if (tb.modo === "segmentacion") {
+      etapas.push(etapaHtml("3. Base + desplazamiento", null, dentro ? `<span class="valor-grande num">${d.fisica}</span>
+        <code class="cuenta">  ${String(d.base).padStart(String(d.fisica).length)}  base
++ ${String(d.desplazamiento).padStart(String(d.fisica).length)}  desplazamiento
+= ${d.fisica}</code>` : "", dentro));
+    } else {
+      const partida = dentro;
+      etapas.push(etapaHtml("3. Partir el desplazamiento", null, partida ? `<span class="binario" style="font-size:.95rem">${binarioPagDesp(d.pagina, d.desplazamiento)}</span>
+        <span class="nota">${d.logica[1]} / ${tb.tamanio_pagina} = <span class="bits-p">página ${d.pagina}</span>, resto <span class="bits-d">${d.desplazamiento}</span></span>` : "", partida));
+      const presente = d.error === null;
+      etapas.push(etapaHtml(`4. Páginas del segmento ${d.segmento}`, [presente, presente ? `marco ${d.marco}` : "no está"],
+        partida ? tablaPaginasHtml(tb.segmentos[d.segmento].paginas, d.pagina, presente) : "", partida));
+      etapas.push(etapaHtml("5. Dirección física", null, presente ? fisicaYuxtapuestaHtml(d) : "", presente));
+    }
+  }
+  $("tb_etapas").innerHTML = etapas.join("");
+}
+
+function dibujarExplicacionTb() {
+  const d = tb.direcciones[tbActual];
+  const total = tb.direcciones.length;
+  const lineas = [];
+  let titulo;
+  const t = tb.tamanio_pagina;
+  if (tb.modo === "paginacion") {
+    lineas.push(`Se parte con el tamaño de página (${t} = 2<sup>${tb.bits_desplazamiento}</sup>): ${d.logica} / ${t} = página ${d.pagina}, resto ${d.desplazamiento}. En binario, los ${tb.bits_desplazamiento} bits de abajo son el desplazamiento.`);
+    if (d.error) {
+      titulo = "Fallo de página";
+      lineas.push(d.pagina >= tb.paginas.length
+        ? `La tabla tiene las páginas 0 a ${tb.paginas.length - 1}: la página ${d.pagina} no figura, así que no está en memoria.`
+        : `La página ${d.pagina} está marcada con – en la tabla: no está en memoria.`);
+      lineas.push("Fallo de página: el SO tendría que traerla del disco. Acá la traducción se corta.");
+    } else {
+      titulo = `Página ${d.pagina} → marco ${d.marco}`;
+      lineas.push(`La tabla de páginas dice que la página ${d.pagina} está en el marco ${d.marco}.`);
+      lineas.push(`Física: se pegan los bits del marco con los del desplazamiento = <b>${d.fisica}</b>. Es lo mismo que ${d.marco} × ${t} + ${d.desplazamiento}, porque cada marco empieza en un múltiplo de ${t}: no hace falta sumar.`);
+    }
+  } else {
+    const ultimo = tb.segmentos.length - 1;
+    if (d.error === "SEGMENTO_INEXISTENTE") {
+      titulo = "Segmento inexistente";
+      lineas.push(`La tabla tiene los segmentos 0 a ${ultimo}: el segmento ${d.segmento} no existe.`);
+      lineas.push("Error de direccionamiento (trap): el proceso pidió memoria que no tiene.");
+    } else {
+      const s = tb.segmentos[d.segmento];
+      lineas.push(tb.modo === "segmentacion"
+        ? `La tabla de segmentos dice que el segmento ${d.segmento} empieza en ${s.base} y mide ${s.limite} bytes.`
+        : `La tabla de segmentos dice que el segmento ${d.segmento} mide ${s.limite} bytes y tiene su propia tabla de ${s.paginas.length} ${s.paginas.length === 1 ? "página" : "páginas"}.`);
+      if (d.error === "FUERA_DE_LIMITE") {
+        titulo = "Error de direccionamiento";
+        lineas.push(`${d.desplazamiento} ≥ ${d.limite}: el desplazamiento se sale del segmento (sus bytes van de 0 a ${d.limite - 1}).`);
+        lineas.push(tb.modo === "segmentacion"
+          ? `Trap: no se suma la base. ${s.base} + ${d.desplazamiento} = ${s.base + d.desplazamiento} existe en la memoria, pero sería de otro segmento u otro proceso.`
+          : "Trap: el límite se controla antes de mirar las páginas, así que no importa si esa página existe.");
+      } else {
+        lineas.push(`${d.desplazamiento} < ${d.limite}: el desplazamiento cae dentro del segmento.`);
+        if (tb.modo === "segmentacion") {
+          titulo = `Segmento ${d.segmento}: ${d.base} + ${d.desplazamiento}`;
+          lineas.push(`Física = base + desplazamiento = ${d.base} + ${d.desplazamiento} = <b>${d.fisica}</b>. Acá se suma de verdad: la base puede ser cualquier número, así que no alcanza con pegar bits.`);
+        } else {
+          lineas.push(`Se parte el desplazamiento con el tamaño de página: ${d.logica[1]} / ${t} = página ${d.pagina}, resto ${d.desplazamiento}.`);
+          if (d.error) {
+            titulo = "Fallo de página";
+            lineas.push(`En la tabla de páginas del segmento ${d.segmento}, la página ${d.pagina} ${d.pagina >= s.paginas.length ? "no figura" : "está marcada con –"}: no está en memoria. Fallo de página.`);
+          } else {
+            titulo = `Segmento ${d.segmento}, página ${d.pagina} → marco ${d.marco}`;
+            lineas.push(`La tabla de páginas del segmento ${d.segmento} dice que la página ${d.pagina} está en el marco ${d.marco}.`);
+            lineas.push(`Física: se pegan los bits del marco con los del desplazamiento = ${d.marco} × ${t} + ${d.desplazamiento} = <b>${d.fisica}</b>.`);
+          }
+        }
+      }
+    }
+  }
+  $("tb_instante").textContent = tbActual + 1;
+  $("tb_deCuantos").textContent = `de ${total}`;
+  $("tb_titulo").textContent = titulo;
+  $("tb_detalle").innerHTML = lineas.map((l) => `<p>${l}</p>`).join("");
+  $("tb_atras").disabled = tbActual === 0;
+  $("tb_adelante").disabled = tbActual === total - 1;
+  $("tb_adelante").textContent = tbActual === total - 1 ? "Fin" : `Siguiente: dir. ${tbActual + 2}`;
+}
+
+function dibujarTablaTb() {
+  const resultado = (d) => (d.error ? `<span class="no">${TB_CORTO[d.error]}</span>` : '<span class="si">válida</span>');
+  const v = (x) => (x === null || x === undefined ? "–" : x);
+  let cab;
+  let fila;
+  if (tb.modo === "paginacion") {
+    cab = "<th>#</th><th>Lógica</th><th>Binario</th><th>Página</th><th>Desp.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
+    fila = (d) => `<td>${d.logica} <small class="nota">${hx(d.logica)}</small></td><td class="mono">${binarioPagDesp(d.pagina, d.desplazamiento)}</td>
+      <td>${d.pagina}</td><td>${d.desplazamiento}</td><td>${v(d.marco)}</td><td>${d.fisica === null ? "–" : `${d.fisica} <small class="nota">${hx(d.fisica)}</small>`}</td><td>${resultado(d)}</td>`;
+  } else if (tb.modo === "segmentacion") {
+    cab = "<th>#</th><th>Lógica</th><th>Base</th><th>Límite</th><th>¿d &lt; límite?</th><th>Física</th><th>Resultado</th>";
+    fila = (d) => `<td>${logicaTexto(d)}</td><td>${v(d.base)}</td><td>${v(d.limite)}</td>
+      <td>${d.limite === null ? "–" : d.error ? `${d.desplazamiento} ≥ ${d.limite}` : `${d.desplazamiento} &lt; ${d.limite}`}</td><td>${v(d.fisica)}</td><td>${resultado(d)}</td>`;
+  } else {
+    cab = "<th>#</th><th>Lógica</th><th>Límite</th><th>Página</th><th>Desp.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
+    fila = (d) => `<td>${logicaTexto(d)}</td><td>${v(d.limite)}</td><td>${v(d.pagina)}</td><td>${d.pagina === null ? "–" : d.desplazamiento}</td>
+      <td>${v(d.marco)}</td><td>${v(d.fisica)}</td><td>${resultado(d)}</td>`;
+  }
+  let html = `<thead><tr>${cab}</tr></thead><tbody>`;
+  tb.direcciones.forEach((d, j) => {
+    html += `<tr class="${j > tbActual ? "futuro" : j === tbActual ? "ahora" : ""}" data-dir="${j}"><td>${j + 1}</td>${fila(d)}</tr>`;
+  });
+  $("tb_tabla").innerHTML = html + "</tbody>";
+  $("tb_tabla").querySelectorAll("tr[data-dir]").forEach((f) => f.addEventListener("click", () => { detenerTb(); irATb(Number(f.dataset.dir)); }));
+}
+
+function irATb(j, { animar = true } = {}) {
+  if (!tb) return;
+  if (animacionTb) { animacionTb.complete(); animacionTb = null; }
+  const destino = Math.max(0, Math.min(j, tb.direcciones.length - 1));
+  const adelante = destino === tbActual + 1;
+  tbActual = destino;
+  $("tb_paso").value = tbActual;
+  dibujarEscenarioTb();
+  dibujarExplicacionTb();
+  dibujarTablaTb();
+  if (animar && adelante && !sinMovimiento()) animacionTb = animarDireccionTb();
+}
+
+// Una dirección: se encienden en orden la dirección y las etapas a las que llega, con su renglón;
+// la etapa donde se corta (si se corta) late en rojo.
+function animarDireccionTb() {
+  const etapas = [$("tb_dirZona"), ...document.querySelectorAll("#tb_etapas .etapa:not(.no-llega)")];
+  const renglones = [...document.querySelectorAll("#tb_detalle p")];
+  const d = 230;
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 300 } });
+  etapas.forEach((e, k) => tl.add(e, { opacity: { from: 0.2, to: 1 }, translateY: { from: 6, to: 0 } }, k * d));
+  document.querySelectorAll("#tb_etapas .etapa:not(.no-llega)").forEach((e, k) => {
+    const ins = e.querySelector(".insignia");
+    if (ins) tl.add(ins, { scale: [{ from: 0.6, to: 1.15, duration: 170 }, { to: 1, duration: 130 }] }, (k + 1) * d + 110);
+    const fila = e.querySelector("td.usada, td.mal");
+    if (fila) tl.add(fila, { scale: [{ from: 1, to: 1.12, duration: 150 }, { to: 1, duration: 150 }] }, (k + 1) * d + 80);
+  });
+  renglones.forEach((r, k) => tl.add(r, { opacity: { from: 0.2, to: 1 } }, Math.min(k, etapas.length - 1) * d));
+  return tl;
+}
+
+function detenerTb() { clearInterval(tbReproduciendo); tbReproduciendo = null; $("tb_play").textContent = "Reproducir"; }
+
+function reproducirTb() {
+  if (tbReproduciendo) return detenerTb();
+  if (tbActual === tb.direcciones.length - 1) irATb(0, { animar: false });
+  $("tb_play").textContent = "Pausa";
+  tbReproduciendo = setInterval(() => {
+    if (tbActual >= tb.direcciones.length - 1) return detenerTb();
+    irATb(tbActual + 1);
+  }, 1800);
+}
+
+function cambiarModoTb(nuevo) {
+  guardarCamposTb();
+  tbModo = nuevo;
+  ponerCamposTb();
+  $("tb_conclusion").hidden = true;
+  traducirTb();
+}
+
+async function traerEjemplosTb() {
+  try { tbEjemplos = await (await fetch("api/ejemplos-tablas")).json(); } catch (error) { return; }
+  $("tb_ejemplo").innerHTML = '<option value="">Ejemplos…</option>' + tbEjemplos.map((e, i) => `<option value="${i}">${escapar(e.nombre)}</option>`).join("");
+}
+
+function cargarEjemploTb(indice) {
+  const ejemplo = tbEjemplos[indice];
+  if (!ejemplo) return;
+  const x = ejemplo.datos;
+  tbModo = x.modo;
+  tbEstado[tbModo] = { tamanio: String(x.tamanio_pagina || tbEstado[tbModo].tamanio), tabla: x.paginas || x.segmentos, direcciones: x.direcciones };
+  ponerCamposTb();
+  $("tb_conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}</strong><span>${escapar(ejemplo.conclusion)}</span>
+    <button class="chico" id="cerrarEjemploTb" aria-label="Cerrar el ejemplo">✕</button></div>`;
+  $("tb_conclusion").hidden = false;
+  $("cerrarEjemploTb").addEventListener("click", () => { $("tb_conclusion").hidden = true; });
+  traducirTb();
+}
+
 // ===================== Modo y conexiones =====================
 
 function mostrarModo(cual) {
-  const traduccion = cual === "traduccion";
-  ["cabTraduccion", "navTraduccion"].forEach((id) => { $(id).hidden = !traduccion; });
-  ["cabReemplazo", "navReemplazo"].forEach((id) => { $(id).hidden = traduccion; });
-  if (traduccion) { detener(); ["Simulacion", "Resultados", "Comparar"].forEach((v) => { $(`vista${v}`).hidden = true; }); mostrarVistaT("TPaso"); }
-  else { detenerT(); ["TPaso", "Tae"].forEach((v) => { $(`vista${v}`).hidden = true; }); mostrarVista("Simulacion"); }
-  $("modoReemplazo").setAttribute("aria-selected", String(!traduccion));
-  $("modoTraduccion").setAttribute("aria-selected", String(traduccion));
+  const modos = { reemplazo: { cab: "cabReemplazo", nav: "navReemplazo", vistas: ["Simulacion", "Resultados", "Comparar"], boton: "modoReemplazo" },
+                  traduccion: { cab: "cabTraduccion", nav: "navTraduccion", vistas: ["TPaso", "Tae"], boton: "modoTraduccion" },
+                  tablas: { cab: "cabTablas", nav: null, vistas: ["Tb"], boton: "modoTablas" } };
+  if (!modos[cual]) cual = "reemplazo";
+  detener(); detenerT(); detenerTb();
+  Object.entries(modos).forEach(([nombre, m]) => {
+    const este = nombre === cual;
+    $(m.cab).hidden = !este;
+    if (m.nav) $(m.nav).hidden = !este;
+    if (!este) m.vistas.forEach((v) => { $(`vista${v}`).hidden = true; });
+    $(m.boton).setAttribute("aria-selected", String(este));
+  });
+  if (cual === "reemplazo") mostrarVista("Simulacion");
+  else if (cual === "traduccion") { mostrarVistaT("TPaso"); if (!tr) traducir(); }
+  else { $("vistaTb").hidden = false; if (!tb) traducirTb(); }
   try { localStorage.setItem("vmsim-vista", cual); } catch (e) { /* sin almacenamiento */ }
-  if (traduccion && !tr) traducir();
 }
 
 alternar("editarR", "editorR", "Editar referencias", "Cerrar");
@@ -1168,21 +1601,35 @@ $("verTPaso").addEventListener("click", () => mostrarVistaT("TPaso"));
 $("verTae").addEventListener("click", () => mostrarVistaT("Tae"));
 $("modoReemplazo").addEventListener("click", () => mostrarModo("reemplazo"));
 $("modoTraduccion").addEventListener("click", () => mostrarModo("traduccion"));
+$("modoTablas").addEventListener("click", () => mostrarModo("tablas"));
+alternar("editarTb", "editorTb", "Editar tablas", "Cerrar tablas");
+["tb_tablaTexto", "tb_direcciones", "tb_tamanio"].forEach((id) => $(id).addEventListener("input", () => { $("tb_conclusion").hidden = true; traducirTbPronto(); }));
+$("tb_modo").addEventListener("change", (e) => cambiarModoTb(e.target.value));
+$("tb_paso").addEventListener("input", (e) => { detenerTb(); irATb(Number(e.target.value), { animar: false }); });
+$("tb_inicio").addEventListener("click", () => { detenerTb(); irATb(0); });
+$("tb_fin").addEventListener("click", () => { detenerTb(); irATb(Infinity); });
+$("tb_atras").addEventListener("click", () => { detenerTb(); irATb(tbActual - 1); });
+$("tb_adelante").addEventListener("click", () => { detenerTb(); irATb(tbActual + 1); });
+$("tb_play").addEventListener("click", reproducirTb);
+$("tb_ejemplo").addEventListener("change", (e) => { cargarEjemploTb(e.target.value); e.target.value = ""; });
 
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
   const delta = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
   if (!delta) return;
-  if (!$("vistaTPaso").hidden && tr) { detenerT(); irAT(tActual + delta); }
+  if (!$("vistaTb").hidden && tb) { detenerTb(); irATb(tbActual + delta); }
+  else if (!$("vistaTPaso").hidden && tr) { detenerT(); irAT(tActual + delta); }
   else if (!$("vistaSimulacion").hidden && resultado) { detener(); irA(actual + delta); }
 });
 
 recuperar();
 recuperarT();
+recuperarTb();
 traerEjemplos();
 traerEjemplosT();
+traerEjemplosTb();
 simular();
-try { if (localStorage.getItem("vmsim-vista") === "traduccion") mostrarModo("traduccion"); } catch (e) { /* sin almacenamiento */ }
+try { const vista = localStorage.getItem("vmsim-vista"); if (vista === "traduccion" || vista === "tablas") mostrarModo(vista); } catch (e) { /* sin almacenamiento */ }
 </script>
 </body>
 </html>
