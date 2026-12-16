@@ -13,9 +13,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #1A0B26; --superficie: #25122F; --hundido: #301A40; --linea: #4B2C60;
-    --tinta: #FADADD; --suave: #C3A9D6; --acento: #9B5DE5; --error: #F4A6B8;
-    --so: #6E5687; --libre: #351F45;
+    --fondo: #141216; --superficie: #1D1A21; --hundido: #27232B; --linea: #3A3540;
+    --tinta: #F5EEF3; --suave: #AEA4B1; --acento: #D94E86; --error: #EB7A8B;
+    --so: #5E5763; --libre: #2A262F;
   }
 }
 * { box-sizing: border-box; }
@@ -164,7 +164,7 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 @media (max-width: 640px) { .fila-comp { grid-template-columns: 1fr; gap: 4px; } .fila-comp .valor { text-align: left; } }
 
 :root { --ok: #3E8E73; --fallo: #B83B7E; }
-@media (prefers-color-scheme: dark) { :root { --ok: #4FA585; --fallo: #D94E86; } }
+@media (prefers-color-scheme: dark) { :root { --ok: #5FB08F; --fallo: #EB7A8B; } }
 /* ---------- Propio de memoria virtual ---------- */
 .modos { display: inline-flex; background: var(--hundido); border-radius: 10px; padding: 3px; gap: 2px; }
 .modos button { border: none; background: transparent; padding: 6px 14px; border-radius: 8px; color: var(--suave); font-weight: 550; }
@@ -231,7 +231,7 @@ table.marcos thead th.ahora { color: var(--acento); font-weight: 700; }
 .binario { font: 1.15rem/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .04em; }
 .bits-p { color: var(--acento); font-weight: 700; }
 .bits-d { color: #D94E86; }
-@media (prefers-color-scheme: dark) { .bits-d { color: #F4A6B8; } }
+@media (prefers-color-scheme: dark) { .bits-d { color: #F4A6B8; } .bits-p { color: #9B5DE5; } }
 .etapas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 640px) { .etapas { grid-template-columns: 1fr; } }
 .etapa { border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; background: var(--superficie); }
@@ -586,7 +586,10 @@ import { createTimeline } from "../static/vendor/anime.esm.min.js";
 
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLORES = { OPTIMO: "#B8A1E3", FIFO: "#6A2C91", LRU: "#D94E86", RELOJ: "#EB7A8B", RELOJ_MEJORADO: "#9B5DE5" };
+const MODO_OSCURO = matchMedia("(prefers-color-scheme: dark)").matches;
+const COLORES = MODO_OSCURO
+  ? { OPTIMO: "#B8A1E3", FIFO: "#9B5DE5", LRU: "#D94E86", RELOJ: "#EB7A8B", RELOJ_MEJORADO: "#B83B7E" }
+  : { OPTIMO: "#B8A1E3", FIFO: "#6A2C91", LRU: "#D94E86", RELOJ: "#EB7A8B", RELOJ_MEJORADO: "#9B5DE5" };
 const CAMPOS = ["referencias", "marcos", "algoritmo"];
 let resultado = null;
 let actual = 0;

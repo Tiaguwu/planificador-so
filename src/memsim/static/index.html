@@ -13,9 +13,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #1A0B26; --superficie: #25122F; --hundido: #301A40; --linea: #4B2C60;
-    --tinta: #FADADD; --suave: #C3A9D6; --acento: #9B5DE5; --error: #F4A6B8;
-    --so: #6E5687; --libre: #351F45;
+    --fondo: #141216; --superficie: #1D1A21; --hundido: #27232B; --linea: #3A3540;
+    --tinta: #F5EEF3; --suave: #AEA4B1; --acento: #D94E86; --error: #EB7A8B;
+    --so: #5E5763; --libre: #2A262F;
   }
 }
 * { box-sizing: border-box; }
@@ -361,7 +361,11 @@ import { createTimeline } from "../static/vendor/anime.esm.min.js";
 
 const $ = (id) => document.getElementById(id);
 const escapar = (texto) => String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const COLORES = ["#D94E86", "#6A2C91", "#9B5DE5", "#EB7A8B", "#B83B7E", "#A6689E", "#B8A1E3", "#F4A6B8"];
+// Paleta de procesos (W16, W17): en oscuro, sin el Violeta Intenso al principio porque se pierde sobre el grafito
+const MODO_OSCURO = matchMedia("(prefers-color-scheme: dark)").matches;
+const COLORES = MODO_OSCURO
+  ? ["#D94E86", "#9B5DE5", "#EB7A8B", "#B8A1E3", "#B83B7E", "#A6689E", "#F4A6B8", "#6A2C91"]
+  : ["#D94E86", "#6A2C91", "#9B5DE5", "#EB7A8B", "#B83B7E", "#A6689E", "#B8A1E3", "#F4A6B8"];
 const NOMBRES = { a: "First-fit", b: "Best-fit", c: "Next-fit", d: "Worst-fit" };
 const FASES = { SELECCIONANDO: "el SO le busca partición", CARGANDO: "cargándose", LIBERANDO: "liberándose" };
 
