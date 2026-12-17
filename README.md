@@ -1,6 +1,31 @@
 # Simuladores de Sistemas Operativos
 
-Simuladores para la materia Sistemas Operativos, pensados para usar en clase. La lógica está en Python, con tests, y cada simulador tiene una página web que se abre desde un servidor común.
+Cuatro simuladores web interactivos para enseñar Sistemas Operativos: muestran paso a paso qué decide cada algoritmo **y por qué**. Los desarrollé para que la cátedra de Sistemas Operativos de la Universidad Nacional de Tierra del Fuego, Antártida e Islas del Atlántico Sur (UNTDF) los use en clase en los próximos años.
+
+<!-- TODO: GIF corto (10-15 s) de una simulación avanzando paso a paso -->
+<!-- ![Simulación de planificación de procesos paso a paso](docs/img/schedsim.gif) -->
+
+- **23 algoritmos en 4 simuladores:** planificación de procesos, particiones dinámicas, memoria virtual con TLB y planificación de disco.
+- **Explica cada decisión:** en cada paso se ve el estado del sistema y el motivo de la elección, con el gráfico completo debajo (Gantt, mapa de memoria, tabla de marcos o recorrido del brazo).
+- **Comparar y ejemplos para clase:** corre todos los algoritmos con los mismos datos y trae casos preparados para mostrar cuándo conviene cada uno.
+- **499 tests con pytest.** Lo desarrollé con TDD, con escenarios calculados a mano o tomados de parciales antes de escribir cada test.
+- **Funciona sin internet:** Python + Flask, con anime.js incluida en el proyecto.
+
+## Inicio rápido
+
+```bash
+git clone https://github.com/Tiaguwu/planificador-so.git
+cd planificador-so
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+pip install flask pytest
+python -m simuladores
+```
+
+Abrí http://127.0.0.1:5000. Los detalles de instalación y de cada simulador están más abajo.
+
+## Simuladores
 
 | Simulador | Tema | Dirección |
 |---|---|---|
@@ -374,3 +399,12 @@ El proyecto se desarrolló con TDD. Los escenarios se calcularon a mano, o con e
   - si las pistas van de 0 a TP;
   - el modelo de tiempo de la consigna, en el que la distancia no influye en el taT;
   - qué significa "la mejor estrategia" cuando empatan.
+
+
+## Autor
+
+Desarrollado por **Tiago Martín Caranchi** ([@Tiaguwu](https://github.com/Tiaguwu)) para la materia Sistemas Operativos de la UNTDF.
+
+## Licencia
+
+<!-- TODO: elegir una licencia. MIT es una buena opción para que la cátedra lo use y adapte libremente (anime.js ya es MIT). -->
