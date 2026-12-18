@@ -327,6 +327,42 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
 .campos-tb label > span { font-weight: 600; }
 .campos-tb small { color: var(--suave); font-size: .8rem; }
 .campos-tb textarea { min-height: 110px; }
+/* Segmentación paginada de la práctica (VM-35) */
+.campos-seg { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 18px; margin-top: 12px; }
+.campos-seg label { display: grid; gap: 4px; font-size: .9rem; }
+.campos-seg input, .campos-seg select { width: 100%; }
+.bits-s { color: #EB7A8B; font-weight: 700; }
+.camino { position: relative; }
+#tb_flechas { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 2; }
+#tb_flechas { --f-s: #EB7A8B; --f-p: var(--acento); --f-d: #D94E86; --f-m: var(--mejor); --f-n: var(--suave); }
+@media (prefers-color-scheme: dark) { #tb_flechas { --f-p: #9B5DE5; --f-d: #F4A6B8; } }
+path.flecha { fill: none; stroke-width: 1.8; opacity: .9; stroke-linecap: round; }
+path.flecha-s { stroke: var(--f-s); } path.flecha-p { stroke: var(--f-p); } path.flecha-d { stroke: var(--f-d); }
+path.flecha-m { stroke: var(--f-m); } path.flecha-n { stroke: var(--f-n); }
+path.punta-s { fill: var(--f-s); } path.punta-p { fill: var(--f-p); } path.punta-d { fill: var(--f-d); }
+path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
+.simulacion.ancha { grid-template-columns: minmax(0, 1fr); }
+.simulacion.ancha .explicacion .navegacion { justify-content: flex-start; }
+.simulacion.ancha .explicacion .navegacion button { flex: 0 0 auto; min-width: 150px; }
+.diagrama { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin-top: 46px; }
+.dcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dcol h3 { margin: 0; font-size: .92rem; }
+.dcol.no-llega { opacity: .35; }
+.dcol.no-llega h3::after { content: " · no se llega"; font-weight: 500; color: var(--suave); font-size: .75rem; }
+.memoria-col { display: flex; flex-direction: column; gap: 3px; }
+.mfila { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: center; }
+.mdir { font-size: .78rem; color: var(--suave); min-width: 3.2em; text-align: right; }
+.mcelda { background: var(--hundido); border: 1px solid var(--linea); border-radius: 6px; padding: 4px 8px; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcelda.usada { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.mcelda.mal { border-color: var(--fallo); color: var(--fallo); font-weight: 700; }
+.mpuntos { color: var(--suave); padding-left: 4.3em; line-height: 1; }
+.dcol code.cuenta, .calculos code.cuenta { font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--hundido); border-radius: 6px; padding: 4px 8px; white-space: nowrap; overflow-x: auto; }
+.binario.yux { font-size: 1rem; }
+.valor-grande { font-size: 1.3rem; font-weight: 700; }
+.calculos-cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px; }
+.calculos-cuerpo h3 { margin: 0 0 4px; font-size: .95rem; }
+.calculos-cuerpo p { margin: 0 0 4px; }
+@media (max-width: 900px) { .diagrama { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -432,6 +468,17 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
         <select id="tb_tamanio"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option><option>8192</option></select>
         <small class="nota" style="margin:0">en bytes: define cuántos bits son desplazamiento</small>
       </label>
+      <div class="campos-seg" id="tb_segCampos" hidden>
+        <label>Bits de segmento <input type="number" id="tb_bs" min="1" max="16"></label>
+        <label>Bits de página <input type="number" id="tb_bp" min="1" max="16"></label>
+        <label>Bits de offset <input type="number" id="tb_bo" min="1" max="24"></label>
+        <label>La tabla de segmentos empieza en <input type="number" id="tb_base" min="0"></label>
+        <label>Cada entrada de la tabla de segmentos ocupa <input type="number" id="tb_es" min="1"></label>
+        <label>Cada entrada de la tabla de páginas ocupa <input type="number" id="tb_ep" min="1"></label>
+        <label>La memoria se direcciona por
+          <select id="tb_unidad"><option value="palabras">palabras</option><option value="bytes">bytes</option></select></label>
+        <label>Bytes por palabra <input type="number" id="tb_bpp" min="1" max="16"></label>
+      </div>
       <p class="nota">Sin memoria virtual ni TLB: las tablas ya están dadas y se sigue el camino de cada dirección. Si una dirección no se puede traducir, se muestra por qué y se sigue con la próxima.</p>
     </section>
     <div class="ejemplo" id="tb_conclusion" hidden></div>
@@ -556,6 +603,7 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
           <span class="nota" id="tb_partes"></span>
         </div>
         <div class="etapas tb" id="tb_etapas"></div>
+        <svg id="tb_flechas" aria-hidden="true"></svg>
       </section>
       <section class="panel explicacion" aria-live="polite">
         <div class="reloj"><span>Dirección <b class="num" id="tb_instante">1</b></span><span class="num" id="tb_deCuantos"></span></div>
@@ -568,6 +616,10 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
         </div>
       </section>
     </div>
+    <section class="panel gantt-panel calculos" id="tb_calculos" hidden>
+      <h2>Cálculos del programa</h2>
+      <div class="calculos-cuerpo" id="tb_calculosCuerpo"></div>
+    </section>
     <section class="panel gantt-panel">
       <div class="gantt-cabeza">
         <h2>Todas las direcciones</h2>
@@ -1230,15 +1282,17 @@ const TB_POR_DEFECTO = {
   paginacion: { tamanio: "1024", tabla: "5, 2, 7, -", direcciones: "2100, 0, 1023, 1024, 3500" },
   segmentacion: { tamanio: "1024", tabla: "1400, 1000\n6300, 400\n4300, 400\n3200, 1100\n4700, 1000",
                   direcciones: "(2, 53), (3, 852), (1, 399), (1, 400), (0, 1222), (7, 1)" },
-  segmentada: { tamanio: "1024", tabla: "3000 | 4, 9, 1\n1024 | -", direcciones: "(0, 2100), (0, 500), (0, 3000), (1, 10), (2, 0)" },
+  segmentada: { tamanio: "1024", tabla: "10 | 4000 | 6:14", direcciones: "1010110000111010, 1010000000000101, 0011000000000000",
+                bits_segmento: "4", bits_pagina: "3", bits_offset: "9", base_segmentos: "1000", entrada_segmento: "3",
+                entrada_pagina: "2", unidad: "palabras", bytes_por_palabra: "2" },
 };
 const TB_AYUDA = {
   paginacion: ["Tabla de páginas", "El marco de cada página, en orden (página 0, 1, 2…), separados por comas. Un guion (-) si la página no está en memoria.",
                "En decimal, en hexadecimal con 0x o en binario con 0b, separadas por comas."],
   segmentacion: ["Tabla de segmentos", "Un renglón por segmento (0, 1, 2…) con su base y su límite, en bytes. Ej.: 1400, 1000",
                  "Como (segmento, desplazamiento), separadas por comas. Ej.: (2, 53), (0, 1222)"],
-  segmentada: ["Tabla de segmentos y sus páginas", "Un renglón por segmento: el límite en bytes, una barra | y los marcos de sus páginas (- si no está). Ej.: 3000 | 4, 9, 1",
-               "Como (segmento, desplazamiento): el desplazamiento se parte después en página y desplazamiento."],
+  segmentada: ["Segmentos cargados y sus páginas", "Un renglón por segmento cargado: el número de segmento, dónde empieza su tabla de páginas y sus páginas como página:marco (- si no está cargada). Ej.: 10 | 4000 | 6:14",
+               "En binario con tantas cifras como bits tiene la dirección (ej.: 1010110000111010), en decimal o con 0x, separadas por comas."],
 };
 const TB_CORTO = { SEGMENTO_INEXISTENTE: "segmento inexistente", FUERA_DE_LIMITE: "fuera del límite", PAGINA_NO_PRESENTE: "fallo de página" };
 let tbModo = "paginacion";
@@ -1252,7 +1306,8 @@ let animacionTb = null;
 const hx = (n) => "0x" + n.toString(16).toUpperCase();
 
 function guardarCamposTb() {
-  tbEstado[tbModo] = { tamanio: $("tb_tamanio").value, tabla: $("tb_tablaTexto").value, direcciones: $("tb_direcciones").value };
+  tbEstado[tbModo] = { ...tbEstado[tbModo], tamanio: $("tb_tamanio").value, tabla: $("tb_tablaTexto").value, direcciones: $("tb_direcciones").value };
+  if (tbModo === "segmentada") Object.entries(SEG_CAMPOS).forEach(([clave, id]) => { tbEstado.segmentada[clave] = $(id).value; });
 }
 
 function ponerCamposTb() {
@@ -1265,22 +1320,25 @@ function ponerCamposTb() {
   $("tb_tablaTitulo").textContent = titulo;
   $("tb_tablaAyuda").textContent = ayudaTabla;
   $("tb_dirAyuda").textContent = ayudaDir;
-  $("tb_tamanioCampo").hidden = tbModo === "segmentacion";
+  $("tb_tamanioCampo").hidden = tbModo !== "paginacion";
+  $("tb_segCampos").hidden = tbModo !== "segmentada";
+  if (tbModo === "segmentada") Object.entries(SEG_CAMPOS).forEach(([clave, id]) => { $(id).value = e[clave] ?? TB_POR_DEFECTO.segmentada[clave]; });
 }
 
 function datosTb() {
   const e = tbEstado[tbModo];
   const d = { modo: tbModo, direcciones: e.direcciones };
-  if (tbModo !== "segmentacion") d.tamanio_pagina = e.tamanio;
+  if (tbModo === "paginacion") d.tamanio_pagina = e.tamanio;
   d[tbModo === "paginacion" ? "paginas" : "segmentos"] = e.tabla;
+  if (tbModo === "segmentada") ["bits_segmento", "bits_pagina", "bits_offset", "base_segmentos", "entrada_segmento", "entrada_pagina"].forEach((k) => { d[k] = e[k]; });
   return d;
 }
 
-function guardarTb() { try { localStorage.setItem("vmsim-tablas", JSON.stringify({ modo: tbModo, estado: tbEstado })); } catch (e) { /* sin almacenamiento */ } }
+function guardarTb() { try { localStorage.setItem("vmsim-tablas-2", JSON.stringify({ modo: tbModo, estado: tbEstado })); } catch (e) { /* sin almacenamiento */ } }
 
 function recuperarTb() {
   try {
-    const g = JSON.parse(localStorage.getItem("vmsim-tablas") || "null");
+    const g = JSON.parse(localStorage.getItem("vmsim-tablas-2") || "null");
     if (g && TB_POR_DEFECTO[g.modo]) { tbModo = g.modo; tbEstado = { ...tbEstado, ...g.estado }; }
   } catch (e) { /* sin almacenamiento */ }
   ponerCamposTb();
@@ -1299,11 +1357,14 @@ async function traducirTb() {
   let datosTexto = `${n} ${n === 1 ? "dirección" : "direcciones"}: ${r.validas} ${r.validas === 1 ? "válida" : "válidas"}, ${r.invalidas} con error. `;
   if (r.modo === "paginacion") datosTexto += `Páginas de ${r.tamanio_pagina} bytes (${r.bits_desplazamiento} bits de desplazamiento); la tabla tiene ${r.paginas.length} páginas.`;
   else if (r.modo === "segmentacion") datosTexto += `${r.segmentos.length} segmentos con base y límite.`;
-  else datosTexto += `${r.segmentos.length} segmentos, cada uno con su tabla de páginas; páginas de ${r.tamanio_pagina} bytes (${r.bits_desplazamiento} bits de desplazamiento).`;
+  else datosTexto += `Dirección de ${r.formato.bits_total} bits (${r.formato.bits_segmento} | ${r.formato.bits_pagina} | ${r.formato.bits_offset}); tabla de segmentos en ${r.base_segmentos}, entradas de ${r.entrada_segmento} y ${r.entrada_pagina} ${unidadTb()}; ${r.segmentos.length} ${r.segmentos.length === 1 ? "segmento cargado" : "segmentos cargados"}.`;
   $("resumenTablas").textContent = datosTexto;
-  $("tb_nota").innerHTML = r.modo === "segmentacion"
+  $("tb_nota").innerHTML = r.modo === "segmentada"
+    ? '<span class="bits-s">Bits del segmento</span>, <span class="bits-p">de la página</span> y <span class="bits-d">del offset</span>. Hacé clic en una fila para ir a esa dirección.'
+    : r.modo === "segmentacion"
     ? "La física se calcula sumando la base: las bases pueden ser cualquier número. Hacé clic en una fila para ir a esa dirección."
     : '<span class="bits-p">Bits de la página</span>, <span class="bits-m">bits del marco</span> y <span class="bits-d">bits del desplazamiento</span>, que pasan tal cual a la dirección física. Hacé clic en una fila para ir a esa dirección.';
+  dibujarCalculosTb();
   tbActual = 0;
   irATb(0, { animar: false });
 }
@@ -1350,8 +1411,188 @@ function fisicaYuxtapuestaHtml(d) {
     <span class="nota">se pega el <span class="bits-m">marco ${d.marco}</span> con el <span class="bits-d">desplazamiento ${d.desplazamiento}</span> = ${d.marco} × ${t} + ${d.desplazamiento}</span>`;
 }
 
+// ---------- Segmentación paginada como en la práctica (VM-33): diagrama del recorrido ----------
+
+const SEG_CAMPOS = { bits_segmento: "tb_bs", bits_pagina: "tb_bp", bits_offset: "tb_bo", base_segmentos: "tb_base",
+                     entrada_segmento: "tb_es", entrada_pagina: "tb_ep", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" };
+
+const potencia = (b) => `2<sup>${b}</sup>`;
+const unidadTb = () => tbEstado.segmentada.unidad || "palabras";
+const bytesPorPalabra = () => Math.max(1, Number(tbEstado.segmentada.bytes_por_palabra) || 1);
+
+function conK(n) {
+  if (n >= 1048576 && n % 1048576 === 0) return ` (${n / 1048576} M)`;
+  if (n >= 1024 && n % 1024 === 0) return ` (${n / 1024} K)`;
+  return "";
+}
+
+// Una cantidad en la unidad de la memoria, y también en la otra unidad
+function enAmbas(n) {
+  const bpp = bytesPorPalabra();
+  const miles = (x) => x.toLocaleString("es-AR");
+  if (unidadTb() === "palabras") {
+    return `<b>${miles(n)} palabras</b>${conK(n)} = ${miles(n * bpp)} bytes${conK(n * bpp)} <small class="nota">(palabras de ${bpp} ${bpp === 1 ? "byte" : "bytes"})</small>`;
+  }
+  const palabras = n / bpp;
+  return `<b>${miles(n)} bytes</b>${conK(n)}` + (bpp > 1 ? ` = ${Number.isInteger(palabras) ? miles(palabras) : palabras.toFixed(2)} palabras <small class="nota">(de ${bpp} bytes)</small>` : "");
+}
+
+function bitsSeg(d) {
+  const f = tb.formato;
+  const b = (n, ancho) => n.toString(2).padStart(ancho, "0");
+  return `<span class="bits-s" id="dg_bs">${b(d.segmento, f.bits_segmento)}</span>` +
+         `<span class="bits-p" id="dg_bp">${b(d.pagina, f.bits_pagina)}</span>` +
+         `<span class="bits-d" id="dg_bo">${b(d.offset, f.bits_offset)}</span>`;
+}
+
+// Una tabla en memoria: la primera entrada, la buscada y puntos suspensivos entre medio
+function memoriaHtml({ base, tamEntrada, indice, filas, valorBuscado, vacia, idFila, etiqueta }) {
+  const dir = (i) => base + i * tamEntrada;
+  const renglon = (i, clase, contenido, id = "") =>
+    `<div class="mfila"${id ? ` id="${id}"` : ""}><span class="mdir num">${dir(i)}</span><span class="mcelda ${clase}">${contenido}</span></div>`;
+  let html = "";
+  if (indice > 0) {
+    html += renglon(0, "", filas[0] !== undefined ? `${etiqueta} 0 → ${filas[0] === null ? "–" : filas[0]}` : `${etiqueta} 0`);
+    if (indice > 1) html += '<div class="mpuntos">⋮</div>';
+  }
+  html += renglon(indice, vacia ? "mal" : "usada", vacia ? `${etiqueta} ${indice}: vacía` : `${etiqueta} ${indice} <b>${valorBuscado}</b>`, idFila);
+  html += '<div class="mpuntos">⋮</div>';
+  return `<div class="memoria-col">${html}</div>`;
+}
+
+function dibujarDiagramaSeg() {
+  const d = tb.direcciones[tbActual];
+  const f = tb.formato;
+  const u = unidadTb();
+  $("tb_tipo").textContent = `Dirección lógica de ${f.bits_total} bits`;
+  $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
+  $("tb_binario").innerHTML = bitsSeg(d);
+  $("tb_partes").innerHTML = `<span class="bits-s">segmento ${d.segmento}</span> (${f.bits_segmento} bits), <span class="bits-p">página ${d.pagina}</span> (${f.bits_pagina} bits) y <span class="bits-d">offset ${d.offset}</span> (${f.bits_offset} bits)`;
+
+  const seg = tb.segmentos.find((s) => s.segmento === d.segmento);
+  const filasSeg = Object.fromEntries(tb.segmentos.map((s) => [s.segmento, s.base_paginas]));
+  const llegaPag = d.base_paginas !== null;
+  const llegaFisica = d.fisica !== null;
+  const cols = [];
+
+  cols.push(`<div class="dcol${""}"><h3>1. Tabla de segmentos</h3>
+    <span class="nota">empieza en ${tb.base_segmentos}; cada entrada ocupa ${tb.entrada_segmento} ${u}</span>
+    ${memoriaHtml({ base: tb.base_segmentos, tamEntrada: tb.entrada_segmento, indice: d.segmento, filas: filasSeg,
+                    valorBuscado: `→ tabla en ${d.base_paginas}`, vacia: !llegaPag, idFila: "dg_segfila", etiqueta: "seg" })}
+    <code class="cuenta">${tb.base_segmentos} + ${d.segmento} × ${tb.entrada_segmento} = ${d.entrada_segmento}</code></div>`);
+
+  const filasPag = seg ? Object.fromEntries(seg.paginas.map((p) => [p.pagina, p.marco === null ? null : `marco ${p.marco}`])) : {};
+  cols.push(`<div class="dcol${llegaPag ? "" : " no-llega"}"><h3${llegaPag ? ' id="dg_pagcab"' : ""}>2. Tabla de páginas del segmento ${d.segmento}</h3>
+    ${llegaPag ? `<span class="nota">empieza en ${d.base_paginas}; cada entrada ocupa ${tb.entrada_pagina} ${u}</span>
+    ${memoriaHtml({ base: d.base_paginas, tamEntrada: tb.entrada_pagina, indice: d.pagina, filas: filasPag,
+                    valorBuscado: `→ marco ${d.marco}`, vacia: !llegaFisica, idFila: "dg_pagfila", etiqueta: "pág" })}
+    <code class="cuenta">${d.base_paginas} + ${d.pagina} × ${tb.entrada_pagina} = ${d.entrada_pagina}</code>` : ""}</div>`);
+
+  const b = (n, ancho) => n.toString(2).padStart(ancho, "0");
+  const tamPag = tb.calculos.tamanio_pagina;
+  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}"><h3>3. Yuxtaponer</h3>
+    ${llegaFisica ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${b(d.marco, 1)}</span><span class="bits-d" id="dg_yo">${b(d.offset, f.bits_offset)}</span></span>
+    <span class="nota">marco ${d.marco} pegado al offset ${d.offset}</span>
+    <span class="valor-grande num" id="dg_yr">${d.fisica}</span>
+    <code class="cuenta">${d.marco} × ${tamPag} + ${d.offset} = ${d.fisica}</code>` : ""}</div>`);
+
+  const inicioMarco = llegaFisica ? d.marco * tamPag : 0;
+  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}"><h3>4. Memoria física</h3>
+    ${llegaFisica ? `<span class="nota">el marco ${d.marco} va de ${inicioMarco} a ${inicioMarco + tamPag - 1}</span>
+    <div class="memoria-col">
+      ${d.offset > 0 ? `<div class="mfila"><span class="mdir num">${inicioMarco}</span><span class="mcelda">inicio del marco</span></div><div class="mpuntos">⋮</div>` : ""}
+      <div class="mfila" id="dg_memfila"><span class="mdir num">${d.fisica}</span><span class="mcelda usada"><b>dato</b></span></div>
+      <div class="mpuntos">⋮</div>
+    </div>` : ""}</div>`);
+
+  document.querySelector("#vistaTb .simulacion").classList.add("ancha");
+  const etapas = $("tb_etapas");
+  etapas.className = "diagrama";
+  etapas.innerHTML = cols.join("");
+  requestAnimationFrame(dibujarFlechasSeg);
+}
+
+// Flechas del dibujo de la carpeta, calculadas con la posición de cada cosa
+function dibujarFlechasSeg() {
+  const svg = $("tb_flechas");
+  if (!tb || tb.modo !== "segmentada" || $("vistaTb").hidden) { svg.innerHTML = ""; return; }
+  const caja = svg.parentElement.getBoundingClientRect();
+  const punto = (id, lado) => {
+    const e = document.getElementById(id);
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    const x = { izq: r.left, der: r.right, centro: r.left + r.width / 2 }[lado.x] - caja.left;
+    const y = { arriba: r.top, abajo: r.bottom, medio: r.top + r.height / 2 }[lado.y] - caja.top;
+    return [x, y];
+  };
+  const tramos = [
+    ["dg_bs", { x: "centro", y: "abajo" }, "dg_segfila", { x: "izq", y: "medio" }, "s"],
+    ["dg_segfila", { x: "der", y: "medio" }, "dg_pagcab", { x: "izq", y: "medio" }, "n"],
+    ["dg_bp", { x: "centro", y: "abajo" }, "dg_pagfila", { x: "izq", y: "medio" }, "p"],
+    ["dg_pagfila", { x: "der", y: "medio" }, "dg_ym", { x: "centro", y: "arriba" }, "m"],
+    ["dg_bo", { x: "centro", y: "abajo" }, "dg_yo", { x: "centro", y: "arriba" }, "d"],
+    ["dg_yr", { x: "der", y: "medio" }, "dg_memfila", { x: "izq", y: "medio" }, "n"],
+  ];
+  let html = `<defs>${["s", "p", "d", "m", "n"].map((c) => `<marker id="punta-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="punta-${c}"/></marker>`).join("")}</defs>`;
+  for (const [de, ladoDe, a, ladoA, color] of tramos) {
+    const p = punto(de, ladoDe);
+    const q = punto(a, ladoA);
+    if (!p || !q) continue;
+    const [x1, y1] = p;
+    const [x2, y2] = q;
+    const c1 = ladoDe.y === "abajo" ? [x1, y1 + Math.max(30, (y2 - y1) * 0.6)] : [x1 + Math.max(24, (x2 - x1) * 0.5), y1];
+    const c2 = ladoA.y === "arriba" ? [x2, y2 - Math.max(30, (y2 - y1) * 0.5)] : [x2 - Math.max(24, (x2 - x1) * 0.5), y2];
+    html += `<path class="flecha flecha-${color}" d="M${x1} ${y1} C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${x2} ${y2}" marker-end="url(#punta-${color})"/>`;
+  }
+  svg.setAttribute("width", caja.width);
+  svg.setAttribute("height", caja.height);
+  svg.innerHTML = html;
+}
+window.addEventListener("resize", () => { if (tb && tb.modo === "segmentada") dibujarFlechasSeg(); });
+
+function explicacionSeg(d) {
+  const f = tb.formato;
+  const u = unidadTb();
+  const lineas = [`Se parte la dirección por bits: ${f.bits_segmento} de segmento (= ${d.segmento}), ${f.bits_pagina} de página (= ${d.pagina}) y ${f.bits_offset} de offset (= ${d.offset}).`,
+    `La tabla de segmentos empieza en ${tb.base_segmentos} y cada entrada ocupa ${tb.entrada_segmento} ${u}: la del segmento ${d.segmento} está en ${tb.base_segmentos} + ${d.segmento} × ${tb.entrada_segmento} = <b>${d.entrada_segmento}</b>.`];
+  if (d.error === "SEGMENTO_INEXISTENTE") {
+    lineas.push(`Esa entrada está vacía: el segmento ${d.segmento} no está cargado. La traducción se corta (trap).`);
+    return ["Segmento no cargado", lineas];
+  }
+  lineas.push(`Ahí dice que la tabla de páginas del segmento ${d.segmento} empieza en ${d.base_paginas}. Cada entrada ocupa ${tb.entrada_pagina} ${u}: la de la página ${d.pagina} está en ${d.base_paginas} + ${d.pagina} × ${tb.entrada_pagina} = <b>${d.entrada_pagina}</b>.`);
+  if (d.error) {
+    lineas.push(`Esa entrada no tiene marco: la página ${d.pagina} no está cargada. Fallo de página.`);
+    return ["Fallo de página", lineas];
+  }
+  const tamPag = tb.calculos.tamanio_pagina;
+  lineas.push(`Ahí dice marco ${d.marco}. La física es el marco pegado al offset: ${d.marco.toString(2)} | ${d.offset.toString(2).padStart(f.bits_offset, "0")} = ${d.marco} × ${tamPag} + ${d.offset} = <b>${d.fisica}</b>.`);
+  lineas.push("El tamaño de las entradas solo cambia dónde están las entradas en memoria, no el resultado.");
+  return [`Segmento ${d.segmento}, página ${d.pagina} → marco ${d.marco}`, lineas];
+}
+
+function dibujarCalculosTb() {
+  const panel = $("tb_calculos");
+  if (tb.modo !== "segmentada") { panel.hidden = true; return; }
+  const f = tb.formato;
+  const c = tb.calculos;
+  const s = f.bits_segmento;
+  const p = f.bits_pagina;
+  const o = f.bits_offset;
+  $("tb_calculosCuerpo").innerHTML = `
+    <div><h3>a) Segmentos de un programa</h3><p>mínimo <b>${c.min_segmentos}</b> (tiene al menos una instrucción) · máximo ${potencia(s)} = <b>${c.max_segmentos}</b></p></div>
+    <div><h3>b) Páginas de un programa</h3><p>mínimo <b>${c.min_paginas}</b> · máximo ${potencia(s)} × ${potencia(p)} = <b>${c.max_paginas}</b> <small class="nota">(${c.paginas_por_segmento} por segmento)</small></p></div>
+    <div><h3>c) Tamaño de página</h3><p>${potencia(o)} = ${enAmbas(c.tamanio_pagina)}</p></div>
+    <div><h3>d) Tamaño máximo de un programa</h3><p>${potencia(s + p + o)} = ${enAmbas(c.tamanio_max_programa)}</p>
+      <p class="nota">un segmento llega a ${potencia(p)} × ${potencia(o)} = ${c.tamanio_max_segmento.toLocaleString("es-AR")} ${unidadTb()}</p></div>`;
+  panel.hidden = false;
+}
+
 function dibujarEscenarioTb() {
   const d = tb.direcciones[tbActual];
+  if (tb.modo === "segmentada") return dibujarDiagramaSeg();
+  $("tb_flechas").innerHTML = "";
+  document.querySelector("#vistaTb .simulacion").classList.remove("ancha");
+  $("tb_etapas").className = "etapas tb";
   const etapas = [];
   if (tb.modo === "paginacion") {
     $("tb_tipo").textContent = "Dirección lógica";
@@ -1404,7 +1645,11 @@ function dibujarExplicacionTb() {
   const lineas = [];
   let titulo;
   const t = tb.tamanio_pagina;
-  if (tb.modo === "paginacion") {
+  if (tb.modo === "segmentada") {
+    const [tituloSeg, lineasSeg] = explicacionSeg(d);
+    titulo = tituloSeg;
+    lineas.push(...lineasSeg);
+  } else if (tb.modo === "paginacion") {
     lineas.push(`Se parte con el tamaño de página (${t} = 2<sup>${tb.bits_desplazamiento}</sup>): ${d.logica} / ${t} = página ${d.pagina}, resto ${d.desplazamiento}. En binario, los ${tb.bits_desplazamiento} bits de abajo son el desplazamiento.`);
     if (d.error) {
       titulo = "Fallo de página";
@@ -1467,7 +1712,11 @@ function dibujarTablaTb() {
   const v = (x) => (x === null || x === undefined ? "–" : x);
   let cab;
   let fila;
-  if (tb.modo === "paginacion") {
+  if (tb.modo === "segmentada") {
+    cab = "<th>#</th><th>Lógica</th><th>Binario</th><th>Seg.</th><th>Pág.</th><th>Offset</th><th>Entrada seg.</th><th>Entrada pág.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
+    fila = (d) => `<td>${d.logica}</td><td class="mono">${bitsSeg(d).replace(/ id="[^"]*"/g, "")}</td><td>${d.segmento}</td><td>${d.pagina}</td><td>${d.offset}</td>
+      <td>${d.entrada_segmento}</td><td>${v(d.entrada_pagina)}</td><td>${v(d.marco)}</td><td>${v(d.fisica)}</td><td>${resultado(d)}</td>`;
+  } else if (tb.modo === "paginacion") {
     cab = "<th>#</th><th>Lógica</th><th>Binario</th><th>Página</th><th>Desp.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
     fila = (d) => `<td>${d.logica} <small class="nota">${hx(d.logica)}</small></td><td class="mono">${binarioPagDesp(d.pagina, d.desplazamiento)}</td>
       <td>${d.pagina}</td><td>${d.desplazamiento}</td><td>${v(d.marco)}</td><td>${d.fisica === null ? "–" : `${d.fisica} <small class="nota">${hx(d.fisica)}</small>`}</td><td>${resultado(d)}</td>`;
@@ -1504,6 +1753,7 @@ function irATb(j, { animar = true } = {}) {
 // Una dirección: se encienden en orden la dirección y las etapas a las que llega, con su renglón;
 // la etapa donde se corta (si se corta) late en rojo.
 function animarDireccionTb() {
+  if (tb.modo === "segmentada") return animarDiagramaSeg();
   const etapas = [$("tb_dirZona"), ...document.querySelectorAll("#tb_etapas .etapa:not(.no-llega)")];
   const renglones = [...document.querySelectorAll("#tb_detalle p")];
   const d = 230;
@@ -1516,6 +1766,29 @@ function animarDireccionTb() {
     if (fila) tl.add(fila, { scale: [{ from: 1, to: 1.12, duration: 150 }, { to: 1, duration: 150 }] }, (k + 1) * d + 80);
   });
   renglones.forEach((r, k) => tl.add(r, { opacity: { from: 0.2, to: 1 } }, Math.min(k, etapas.length - 1) * d));
+  return tl;
+}
+
+// Segmentada: las columnas alcanzadas se encienden de a una y cada flecha se dibuja al llegar a su columna
+function animarDiagramaSeg() {
+  const d = 420;
+  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 380 } });
+  tl.add($("tb_dirZona"), { opacity: { from: 0.25, to: 1 } }, 0);
+  const cols = [...document.querySelectorAll("#tb_etapas .dcol:not(.no-llega)")];
+  cols.forEach((c, k) => tl.add(c, { opacity: { from: 0.15, to: 1 }, translateY: { from: 8, to: 0 } }, (k + 1) * d));
+  const momentos = [1, 2, 2, 3, 3, 4];     // en qué columna aparece cada flecha
+  const flechas = [...document.querySelectorAll("#tb_flechas path.flecha")];
+  flechas.forEach((f, k) => {
+    const largo = f.getTotalLength();
+    f.style.strokeDasharray = largo;
+    f.style.strokeDashoffset = largo;
+    tl.add(f, { strokeDashoffset: { from: largo, to: 0 }, duration: 360 }, momentos[k] * d - 200);
+  });
+  document.querySelectorAll("#tb_etapas .mcelda.usada, #tb_etapas .mcelda.mal").forEach((c) => {
+    const k = cols.indexOf(c.closest(".dcol"));
+    tl.add(c, { scale: [{ from: 1, to: 1.08, duration: 160 }, { to: 1, duration: 160 }] }, (k + 1) * d + 220);
+  });
+  [...document.querySelectorAll("#tb_detalle p")].forEach((r, k) => tl.add(r, { opacity: { from: 0.2, to: 1 } }, k * d));
   return tl;
 }
 
@@ -1549,7 +1822,8 @@ function cargarEjemploTb(indice) {
   if (!ejemplo) return;
   const x = ejemplo.datos;
   tbModo = x.modo;
-  tbEstado[tbModo] = { tamanio: String(x.tamanio_pagina || tbEstado[tbModo].tamanio), tabla: x.paginas || x.segmentos, direcciones: x.direcciones };
+  tbEstado[tbModo] = { ...tbEstado[tbModo], tamanio: String(x.tamanio_pagina || tbEstado[tbModo].tamanio), tabla: x.paginas || x.segmentos, direcciones: x.direcciones };
+  if (tbModo === "segmentada") ["bits_segmento", "bits_pagina", "bits_offset", "base_segmentos", "entrada_segmento", "entrada_pagina"].forEach((k) => { tbEstado.segmentada[k] = String(x[k]); });
   ponerCamposTb();
   $("tb_conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}</strong><span>${escapar(ejemplo.conclusion)}</span>
     <button class="chico" id="cerrarEjemploTb" aria-label="Cerrar el ejemplo">✕</button></div>`;
@@ -1575,7 +1849,7 @@ function mostrarModo(cual) {
   });
   if (cual === "reemplazo") mostrarVista("Simulacion");
   else if (cual === "traduccion") { mostrarVistaT("TPaso"); if (!tr) traducir(); }
-  else { $("vistaTb").hidden = false; if (!tb) traducirTb(); }
+  else { $("vistaTb").hidden = false; if (!tb) traducirTb(); else requestAnimationFrame(dibujarFlechasSeg); }
   try { localStorage.setItem("vmsim-vista", cual); } catch (e) { /* sin almacenamiento */ }
 }
 
@@ -1606,7 +1880,7 @@ $("modoReemplazo").addEventListener("click", () => mostrarModo("reemplazo"));
 $("modoTraduccion").addEventListener("click", () => mostrarModo("traduccion"));
 $("modoTablas").addEventListener("click", () => mostrarModo("tablas"));
 alternar("editarTb", "editorTb", "Editar tablas", "Cerrar tablas");
-["tb_tablaTexto", "tb_direcciones", "tb_tamanio"].forEach((id) => $(id).addEventListener("input", () => { $("tb_conclusion").hidden = true; traducirTbPronto(); }));
+["tb_tablaTexto", "tb_direcciones", "tb_tamanio", ...Object.values(SEG_CAMPOS)].forEach((id) => $(id).addEventListener("input", () => { $("tb_conclusion").hidden = true; traducirTbPronto(); }));
 $("tb_modo").addEventListener("change", (e) => cambiarModoTb(e.target.value));
 $("tb_paso").addEventListener("input", (e) => { detenerTb(); irATb(Number(e.target.value), { animar: false }); });
 $("tb_inicio").addEventListener("click", () => { detenerTb(); irATb(0); });

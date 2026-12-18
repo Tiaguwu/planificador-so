@@ -12,9 +12,11 @@ PAGINACION = {"modo": "paginacion", "tamanio_pagina": 1024, "paginas": "5, 2, 7,
 SEGMENTACION = {"modo": "segmentacion",
                 "segmentos": "1400, 1000\n6300, 400\n4300, 400\n3200, 1100\n4700, 1000",
                 "direcciones": "(2, 53), (3, 852), (0, 1222), (7, 1)"}
-SEGMENTADA = {"modo": "segmentada", "tamanio_pagina": 1024,
-              "segmentos": "3000 | 4, 9, 1\n1024 | -",
-              "direcciones": "(0, 2100), (0, 3000), (1, 10)"}
+# El ejercicio de la práctica (VM-33): 4 | 3 | 9 bits, entradas de 3 y 2 palabras.
+SEGMENTADA = {"modo": "segmentada", "bits_segmento": 4, "bits_pagina": 3, "bits_offset": 9,
+              "base_segmentos": 1000, "entrada_segmento": 3, "entrada_pagina": 2,
+              "segmentos": "10 | 4000 | 6:14",
+              "direcciones": "1010110000111010, 0b1010000000000101, 0x3000"}
 
 
 # ---------- Paginación ----------
@@ -55,16 +57,52 @@ def test_segmentacion_acepta_punto_y_coma_y_desplazamiento_en_hexa():
     assert traducir_tablas(datos)["direcciones"][0]["fisica"] == 6316
 
 
-# ---------- Segmentación paginada ----------
+# ---------- Segmentación paginada (como en la práctica) ----------
 
-def test_segmentada_paginada_cada_segmento_con_su_tabla():
+def test_segmentada_el_ejercicio_de_la_practica():
     r = traducir_tablas(SEGMENTADA)
     json.dumps(r)
-    assert r["segmentos"] == [{"limite": 3000, "paginas": [4, 9, 1]}, {"limite": 1024, "paginas": [None]}]
-    d = r["direcciones"]
-    assert (d[0]["pagina"], d[0]["desplazamiento"], d[0]["marco"], d[0]["fisica"]) == (2, 52, 1, 1076)
-    assert d[1]["error"] == "FUERA_DE_LIMITE"
-    assert d[2]["error"] == "PAGINA_NO_PRESENTE"
+    assert r["formato"] == {"bits_segmento": 4, "bits_pagina": 3, "bits_offset": 9, "bits_total": 16}
+    assert r["segmentos"] == [{"segmento": 10, "base_paginas": 4000, "paginas": [{"pagina": 6, "marco": 14}]}]
+    assert (r["base_segmentos"], r["entrada_segmento"], r["entrada_pagina"]) == (1000, 3, 2)
+    assert r["direcciones"][0] == {
+        "logica": 44090, "segmento": 10, "pagina": 6, "offset": 58,
+        "entrada_segmento": 1030, "base_paginas": 4000, "entrada_pagina": 4012,
+        "marco": 14, "fisica": 7226, "error": None, "motivo": None,
+    }
+    assert r["direcciones"][1]["error"] == "PAGINA_NO_PRESENTE"       # segmento 10, página 0
+    assert r["direcciones"][2]["error"] == "SEGMENTO_INEXISTENTE"     # 0x3000 = 0011 000 000000000: segmento 3
+    assert (r["validas"], r["invalidas"]) == (1, 2)
+
+
+def test_segmentada_calculos_del_programa():
+    assert traducir_tablas(SEGMENTADA)["calculos"] == {
+        "min_segmentos": 1, "max_segmentos": 16, "min_paginas": 1, "max_paginas": 128,
+        "paginas_por_segmento": 8, "tamanio_pagina": 512, "tamanio_max_segmento": 4096,
+        "tamanio_max_programa": 65536,
+    }
+
+
+def test_segmentada_ceros_y_unos_del_largo_justo_son_binario():
+    # "1010110000111010" tiene 16 cifras de 0 y 1, igual que el formato: se lee en binario.
+    # Un número más corto se lee en decimal, como en los otros casos.
+    r = traducir_tablas({**SEGMENTADA, "direcciones": "1010110000111010, 1010"})
+    assert [d["logica"] for d in r["direcciones"]] == [44090, 1010]
+
+
+def test_segmentada_entradas_y_base_por_defecto():
+    datos = {k: v for k, v in SEGMENTADA.items() if k not in ("base_segmentos", "entrada_segmento", "entrada_pagina")}
+    r = traducir_tablas(datos)
+    assert (r["base_segmentos"], r["entrada_segmento"], r["entrada_pagina"]) == (1000, 1, 1)
+    assert r["direcciones"][0]["entrada_segmento"] == 1010
+
+
+def test_segmentada_pagina_marcada_con_guion_y_varias_paginas():
+    r = traducir_tablas({**SEGMENTADA, "segmentos": "10 | 4000 | 6:14, 0:-\n3 | 4500 | 0:2",
+                         "direcciones": "1010110000111010, 0b1010000000000101, 0x3000"})
+    assert r["segmentos"][0]["paginas"] == [{"pagina": 6, "marco": 14}, {"pagina": 0, "marco": None}]
+    assert r["direcciones"][1]["error"] == "PAGINA_NO_PRESENTE"
+    assert r["direcciones"][2]["fisica"] == 2 * 512          # 0x3000: segmento 3, página 0 → marco 2
 
 
 def test_el_modo_no_distingue_mayusculas():
@@ -99,8 +137,17 @@ def test_segmentacion_datos_invalidos(cambio, fragmento):
 
 
 @pytest.mark.parametrize("cambio, fragmento", [
-    ({"segmentos": "3000 4, 9, 1"}, "segmento 0"),       # falta la barra entre límite y páginas
-    ({"segmentos": "3000 | 4, z"}, "segmento 0"),
+    ({"bits_segmento": 0}, "bits de segmento"),
+    ({"bits_offset": "x"}, "bits de offset"),
+    ({"entrada_segmento": 0}, "tabla de segmentos"),
+    ({"base_segmentos": -1}, "tabla de segmentos"),
+    ({"segmentos": ""}, "tabla de segmentos"),
+    ({"segmentos": "10 | 4000"}, "renglón 1"),            # falta la lista de páginas
+    ({"segmentos": "10 | 4000 | 6"}, "renglón 1"),        # página sin marco
+    ({"segmentos": "16 | 4000 | 6:14"}, "renglón 1"),     # con 4 bits los segmentos van de 0 a 15
+    ({"segmentos": "10 | 4000 | 8:14"}, "renglón 1"),     # con 3 bits las páginas van de 0 a 7
+    ({"segmentos": "10 | 4000 | 6:14\n10 | 5000 | 1:2"}, "renglón 2"),   # segmento repetido
+    ({"direcciones": "0x10000"}, "dirección 1"),          # 17 bits
 ])
 def test_segmentada_datos_invalidos(cambio, fragmento):
     r = traducir_tablas({**SEGMENTADA, **cambio})
@@ -119,10 +166,13 @@ def test_hay_un_ejemplo_por_modo_y_cada_uno_muestra_un_error():
         assert e["nombre"] and e["conclusion"]
 
 
-def test_el_ejemplo_segmentado_muestra_los_tres_motivos():
+def test_el_ejemplo_segmentado_es_el_ejercicio_de_la_practica():
     e = next(e for e in ejemplos_tablas() if e["datos"]["modo"] == "segmentada")
-    errores = {d["error"] for d in traducir_tablas(e["datos"])["direcciones"]}
-    assert {"SEGMENTO_INEXISTENTE", "FUERA_DE_LIMITE", "PAGINA_NO_PRESENTE"} <= errores
+    r = traducir_tablas(e["datos"])
+    assert r["direcciones"][0]["logica"] == 0b1010110000111010
+    assert r["direcciones"][0]["fisica"] == 7226
+    errores = {d["error"] for d in r["direcciones"]}
+    assert {"SEGMENTO_INEXISTENTE", "PAGINA_NO_PRESENTE"} <= errores
 
 
 # ---------- Servidor ----------

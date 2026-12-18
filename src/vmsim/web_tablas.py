@@ -2,19 +2,25 @@
 
 Datos (todo texto, como lo escribe la página):
 - modo: paginacion, segmentacion o segmentada (sin distinguir mayúsculas).
-- tamanio_pagina: en paginación y segmentada.
+- tamanio_pagina: en paginación.
 - paginas (paginación): marcos en orden de página, "5, 2, 7, -" (- = no presente).
-- segmentos: un segmento por renglón (o separados por ;), en orden de número.
-  Segmentación: "base, límite". Segmentada: "límite | marcos de sus páginas".
+- segmentos (segmentación): un renglón por segmento (o separados por ;), en orden de
+  número, con "base, límite".
+- segmentada (VM-33, como en la práctica): bits_segmento, bits_pagina, bits_offset;
+  base_segmentos (1000), entrada_segmento y entrada_pagina (1) en la unidad de la memoria;
+  segmentos: un renglón por segmento cargado, "segmento | dónde empieza su tabla de
+  páginas | página:marco, ..." (marco - = página no cargada).
 - direcciones: paginación, como en la traducción con TLB (3500, 0x0DAC, 0b1101);
-  segmentación y segmentada, pares "(segmento, desplazamiento)".
+  segmentación, pares "(segmento, desplazamiento)"; segmentada, números sueltos, y una
+  tira de 0 y 1 con tantas cifras como bits tiene el formato se lee en binario.
 """
 
 import re
 from dataclasses import asdict
 
 from vmsim.direcciones import bits_desplazamiento, leer_direcciones
-from vmsim.tablas import traducir_paginacion, traducir_segmentacion, traducir_segmentada_paginada
+from vmsim.segpag import Formato, Segmento, Tablas, traducir_segpag
+from vmsim.tablas import traducir_paginacion, traducir_segmentacion
 
 MODOS = ("paginacion", "segmentacion", "segmentada")
 _NUMERO = r"0[xX][0-9a-fA-F]+|0[bB][01]+|\d+"
@@ -60,21 +66,89 @@ def _segmentacion(datos):
 
 
 def _segmentada(datos):
-    tamanio = _leer_tamanio(datos)
-    segmentos = []
-    for numero, renglon in enumerate(_renglones(datos.get("segmentos", ""))):
-        if renglon.count("|") != 1:
-            raise ValueError(f"segmento {numero}: escribí límite | marcos (ej.: 3000 | 4, 9, 1)")
-        limite_texto, paginas_texto = renglon.split("|")
-        limite = _numero(limite_texto.strip(), f"segmento {numero}")
-        if limite < 1:
-            raise ValueError(f"segmento {numero}: el límite tiene que ser mayor que 0")
-        paginas = _leer_paginas(paginas_texto, f"segmento {numero}")
-        segmentos.append({"limite": limite, "paginas": paginas})
-    tabla = {n: (s["limite"], dict(enumerate(s["paginas"]))) for n, s in enumerate(segmentos)}
-    traducciones = [([s, d], traducir_segmentada_paginada(s, d, tamanio, tabla)) for s, d in _leer_pares(datos)]
-    return {"modo": "segmentada", "tamanio_pagina": tamanio, "bits_desplazamiento": bits_desplazamiento(tamanio),
-            "segmentos": segmentos, **_resultado(traducciones)}
+    formato = Formato(*(_entero(datos, f"bits_{parte}", f"bits de {parte}", None) for parte in ("segmento", "pagina", "offset")))
+    segmentos = _leer_segmentos_en_memoria(datos.get("segmentos", ""), formato)
+    tablas = Tablas(base_segmentos=_entero(datos, "base_segmentos", "dirección de la tabla de segmentos", 1000),
+                    entrada_segmento=_entero(datos, "entrada_segmento", "tamaño de una entrada de la tabla de segmentos", 1),
+                    entrada_pagina=_entero(datos, "entrada_pagina", "tamaño de una entrada de la tabla de páginas", 1),
+                    segmentos={s["segmento"]: Segmento(s["base_paginas"], {p["pagina"]: p["marco"] for p in s["paginas"]})
+                               for s in segmentos})
+    filas = []
+    for numero, direccion in enumerate(_leer_direcciones_por_bits(datos, formato), start=1):
+        try:
+            recorrido = traducir_segpag(direccion, formato, tablas)
+        except ValueError as error:
+            raise ValueError(f"dirección {numero}: {str(error).removeprefix('dirección: ')}") from None
+        fila = {"logica": direccion, **asdict(recorrido)}
+        fila["error"] = recorrido.error.name if recorrido.error else None
+        fila["motivo"] = recorrido.error.value if recorrido.error else None
+        filas.append(fila)
+    validas = sum(1 for f in filas if f["error"] is None)
+    return {"modo": "segmentada",
+            "formato": {**asdict(formato), "bits_total": formato.bits_total},
+            "base_segmentos": tablas.base_segmentos, "entrada_segmento": tablas.entrada_segmento,
+            "entrada_pagina": tablas.entrada_pagina, "segmentos": segmentos,
+            "calculos": asdict(formato.calculos),
+            "direcciones": filas, "validas": validas, "invalidas": len(filas) - validas}
+
+
+def _leer_segmentos_en_memoria(texto, formato):
+    """'10 | 4000 | 6:14, 0:-' -> [{"segmento": 10, "base_paginas": 4000, "paginas": [...]}]."""
+    renglones = [r.strip() for r in re.split(r"[\n;]", str(texto)) if r.strip()]
+    if not renglones:
+        raise ValueError("tabla de segmentos: escribí al menos un segmento (segmento | tabla de páginas en | página:marco)")
+    segmentos, vistos = [], set()
+    for numero, renglon in enumerate(renglones, start=1):
+        donde = f"tabla de segmentos, renglón {numero}"
+        partes = [p.strip() for p in renglon.split("|")]
+        if len(partes) != 3:
+            raise ValueError(f"{donde}: escribí segmento | dónde empieza su tabla de páginas | página:marco (ej.: 10 | 4000 | 6:14)")
+        segmento = _numero(partes[0], donde)
+        if segmento >= 2 ** formato.bits_segmento:
+            raise ValueError(f"{donde}: con {formato.bits_segmento} bits los segmentos van de 0 a {2 ** formato.bits_segmento - 1}")
+        if segmento in vistos:
+            raise ValueError(f"{donde}: el segmento {segmento} ya está en otro renglón")
+        vistos.add(segmento)
+        paginas, paginas_vistas = [], set()
+        for par in (p for p in re.split(r"[,\s]+", partes[2]) if p):
+            coincide = re.fullmatch(rf"({_NUMERO})(?::|=|->|→)({_NUMERO}|-)", par)
+            if not coincide:
+                raise ValueError(f"{donde}: '{par}' tiene que ser página:marco (ej.: 6:14, o 6:- si no está cargada)")
+            pagina = int(coincide.group(1), 0)
+            if pagina >= 2 ** formato.bits_pagina:
+                raise ValueError(f"{donde}: con {formato.bits_pagina} bits las páginas van de 0 a {2 ** formato.bits_pagina - 1}")
+            if pagina in paginas_vistas:
+                raise ValueError(f"{donde}: la página {pagina} está dos veces")
+            paginas_vistas.add(pagina)
+            marco = None if coincide.group(2) == "-" else int(coincide.group(2), 0)
+            paginas.append({"pagina": pagina, "marco": marco})
+        segmentos.append({"segmento": segmento, "base_paginas": _numero(partes[1], donde), "paginas": paginas})
+    return segmentos
+
+
+def _leer_direcciones_por_bits(datos, formato):
+    partes = [p for p in re.split(r"[,\s]+", str(datos.get("direcciones", "")).strip()) if p]
+    if not partes:
+        raise ValueError("direcciones: escribí al menos una dirección")
+    direcciones = []
+    for numero, parte in enumerate(partes, start=1):
+        if re.fullmatch(r"[01]+", parte) and len(parte) == formato.bits_total:
+            direcciones.append(int(parte, 2))
+        elif re.fullmatch(_NUMERO, parte):
+            direcciones.append(int(parte, 0))
+        else:
+            raise ValueError(f"dirección {numero}: '{parte}' no es un número (binario con {formato.bits_total} cifras, decimal o 0x)")
+    return direcciones
+
+
+def _entero(datos, clave, nombre, defecto):
+    valor = datos.get(clave)
+    if valor in (None, "") and defecto is not None:
+        return defecto
+    try:
+        return int(str(valor).strip())
+    except ValueError:
+        raise ValueError(f"{nombre}: tiene que ser un número entero") from None
 
 
 # ---------- Resultado ----------
@@ -174,13 +248,17 @@ EJEMPLOS_TABLAS = [
                        "igual que (0, 1222)."),
     },
     {
-        "nombre": "Segmentación paginada: los tres errores",
-        "datos": {"modo": "segmentada", "tamanio_pagina": 1024, "segmentos": "3000 | 4, 9, 1\n1024 | -",
-                  "direcciones": "(0, 2100), (0, 500), (0, 3000), (1, 10), (2, 0)"},
-        "conclusion": ("Primero se controla el segmento y el límite, como en segmentación; recién después el "
-                       "desplazamiento se parte en página y desplazamiento, como en paginación. (0, 3000) cae en la "
-                       "página 2, que existe, pero el segmento mide 3000 bytes: error de direccionamiento. (1, 10) "
-                       "pasa el límite pero su página no está en memoria, y el segmento 2 no existe."),
+        "nombre": "Segmentación paginada: el ejercicio de la práctica",
+        "datos": {"modo": "segmentada", "bits_segmento": 4, "bits_pagina": 3, "bits_offset": 9,
+                  "base_segmentos": 1000, "entrada_segmento": 3, "entrada_pagina": 2,
+                  "segmentos": "10 | 4000 | 6:14",
+                  "direcciones": "1010110000111010, 1010000000000101, 0011000000000000"},
+        "conclusion": ("La dirección se parte por bits: segmento 1010 = 10, página 110 = 6, offset 000111010 = 58. "
+                       "Cada entrada de la tabla de segmentos ocupa 3 palabras, así que la del segmento 10 está en "
+                       "1000 + 10 × 3 = 1030 y dice que su tabla de páginas empieza en 4000; la de la página 6 está en "
+                       "4000 + 6 × 2 = 4012 y dice marco 14. La física es el marco pegado al offset: "
+                       "1110 | 000111010 = 14 × 512 + 58 = 7226. Supuestos: las direcciones 1000 y 4000 y el marco 14. "
+                       "Las otras dos direcciones muestran una página y un segmento que no están cargados."),
     },
 ]
 

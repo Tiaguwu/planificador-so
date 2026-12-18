@@ -1,4 +1,5 @@
-"""Traducción con tablas dadas (VM-29): paginación, segmentación y segmentación paginada."""
+"""Traducción con tablas dadas (VM-29): paginación y segmentación.
+La segmentación paginada está en test_vm_segpag.py (VM-33)."""
 
 import pytest
 
@@ -6,7 +7,6 @@ from vmsim.tablas import (
     Motivo,
     traducir_paginacion,
     traducir_segmentacion,
-    traducir_segmentada_paginada,
 )
 
 # Páginas de 1024 bytes: el desplazamiento son los 10 bits de abajo.
@@ -15,11 +15,6 @@ TABLA_PAGINAS = {0: 5, 1: 2, 2: 7}
 # Tabla de segmentos de Silberschatz (figura de segmentación): segmento -> (base, límite).
 TABLA_SEGMENTOS = {0: (1400, 1000), 1: (6300, 400), 2: (4300, 400), 3: (3200, 1100), 4: (4700, 1000)}
 
-# Segmentación paginada: segmento -> (límite en bytes, tabla de páginas del segmento).
-TABLA_SEG_PAG = {
-    0: (3000, {0: 4, 1: 9, 2: 1}),
-    1: (1024, {0: None}),           # la única página del segmento 1 no está en memoria
-}
 
 
 # ---------- Paginación: se yuxtapone el marco con el desplazamiento ----------
@@ -84,29 +79,3 @@ def test_segmentacion_segmento_inexistente():
     t = traducir_segmentacion(5, 10, TABLA_SEGMENTOS)
     assert t.error is Motivo.SEGMENTO_INEXISTENTE
     assert t.base is None and t.fisica is None
-
-
-# ---------- Segmentación paginada: límite, partir el desplazamiento, yuxtaponer ----------
-
-def test_segmentada_paginada_parte_el_desplazamiento_y_yuxtapone():
-    t = traducir_segmentada_paginada(0, 2100, 1024, TABLA_SEG_PAG)
-    assert (t.pagina, t.desplazamiento, t.marco) == (2, 52, 1)
-    assert t.fisica == 1 * 1024 + 52 == 1076
-    assert t.limite == 3000 and t.valida
-
-
-def test_segmentada_paginada_controla_el_limite_antes_que_la_pagina():
-    # 3000 caería en la página 2, que existe, pero el segmento mide 3000 bytes.
-    t = traducir_segmentada_paginada(0, 3000, 1024, TABLA_SEG_PAG)
-    assert t.error is Motivo.FUERA_DE_LIMITE
-    assert t.pagina is None and t.fisica is None
-
-
-def test_segmentada_paginada_pagina_no_presente():
-    t = traducir_segmentada_paginada(1, 10, 1024, TABLA_SEG_PAG)
-    assert (t.pagina, t.desplazamiento) == (0, 10)
-    assert t.error is Motivo.PAGINA_NO_PRESENTE
-
-
-def test_segmentada_paginada_segmento_inexistente():
-    assert traducir_segmentada_paginada(2, 0, 1024, TABLA_SEG_PAG).error is Motivo.SEGMENTO_INEXISTENTE

@@ -1,4 +1,5 @@
-"""Traducción con tablas dadas (VM-29): paginación, segmentación y segmentación paginada.
+"""Traducción con tablas dadas (VM-29): paginación y segmentación.
+La segmentación paginada de la práctica está en segpag.py (VM-33).
 
 Paginación: los marcos empiezan en múltiplos del tamaño de página, así que
 marco * tamaño + desplazamiento es pegar los bits (yuxtaponer).
@@ -60,16 +61,3 @@ def traducir_segmentacion(segmento, desplazamiento, tabla):
     if desplazamiento >= limite:
         return Traduccion(error=Motivo.FUERA_DE_LIMITE, **datos)
     return Traduccion(fisica=base + desplazamiento, **datos)
-
-
-def traducir_segmentada_paginada(segmento, desplazamiento, tamanio_pagina, tabla):
-    """tabla: segmento -> (límite en bytes, tabla de páginas del segmento)."""
-    if segmento not in tabla:
-        return Traduccion(error=Motivo.SEGMENTO_INEXISTENTE, segmento=segmento,
-                          desplazamiento=desplazamiento)
-    limite, paginas = tabla[segmento]
-    if desplazamiento >= limite:
-        return Traduccion(error=Motivo.FUERA_DE_LIMITE, segmento=segmento, limite=limite,
-                          desplazamiento=desplazamiento)
-    return _por_tabla_de_paginas(desplazamiento, tamanio_pagina, paginas,
-                                 segmento=segmento, limite=limite)
