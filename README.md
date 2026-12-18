@@ -1,11 +1,8 @@
 # Simuladores de Sistemas Operativos
 
-Cuatro simuladores web interactivos para enseñar Sistemas Operativos: muestran paso a paso qué decide cada algoritmo **y por qué**. Los desarrollé para que la cátedra de Sistemas Operativos de la Universidad Nacional de Tierra del Fuego, Antártida e Islas del Atlántico Sur (UNTDF) los use en clase en los próximos años.
+Cuatro simuladores web interactivos para enseñar Sistemas Operativos: muestran paso a paso qué decide cada algoritmo y por qué. Los desarrollé para que la cátedra de Sistemas Operativos de la Universidad Nacional de Tierra del Fuego, Antártida e Islas del Atlántico Sur (UNTDF) los use en clase en los próximos años.
 
-<!-- TODO: GIF corto (10-15 s) de una simulación avanzando paso a paso -->
-<!-- ![Simulación de planificación de procesos paso a paso](docs/img/schedsim.gif) -->
-
-- **23 algoritmos en 4 simuladores:** planificación de procesos, particiones dinámicas, memoria virtual con TLB y planificación de disco.
+- **23 algoritmos en 4 simuladores:** planificación de procesos, particiones dinámicas, memoria virtual (reemplazo de páginas, TLB, paginación y segmentación) y planificación de disco.
 - **Explica cada decisión:** en cada paso se ve el estado del sistema y el motivo de la elección, con el gráfico completo debajo (Gantt, mapa de memoria, tabla de marcos o recorrido del brazo).
 - **Comparar y ejemplos para clase:** corre todos los algoritmos con los mismos datos y trae casos preparados para mostrar cuándo conviene cada uno.
 - **499 tests con pytest.** Lo desarrollé con TDD, con escenarios calculados a mano o tomados de parciales antes de escribir cada test.
@@ -32,7 +29,7 @@ Abrí http://127.0.0.1:5000. Los detalles de instalación y de cada simulador es
 | **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) | `/planificacion/` |
 | **memsim** | Memoria con particiones dinámicas (first, best, next y worst-fit) | `/memoria/` |
 | **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN) | `/disco/` |
-| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado) y traducción de direcciones con TLB | `/memoria-virtual/` |
+| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado), traducción de direcciones con TLB, y paginación, segmentación y segmentación paginada con tablas dadas | `/memoria-virtual/` |
 
 ## Requisitos
 
@@ -64,6 +61,8 @@ python -m simuladores
 ```
 
 Abrí http://127.0.0.1:5000 en el navegador: la portada tiene un enlace a cada simulador. Con `Ctrl+C` se detiene el servidor.
+
+Si aparece `Command 'python' not found`, falta activar el entorno: `source .venv/bin/activate` (en Ubuntu, fuera del entorno, Python se llama `python3`). Las páginas siguen el modo claro u oscuro del sistema.
 
 Las cuatro páginas siguen el mismo esquema:
 
@@ -243,13 +242,13 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
 - **Next-fit** sigue desde la última partición elegida y da la vuelta.
 - **Best-fit y worst-fit:** si empatan, gana la menor dirección.
 - **Retorno de un trabajo:** va desde su arribo hasta el final de su liberación.
-- **Índice de fragmentación externa:** suma, tick a tick, de la memoria libre mientras el primero de la cola no entra en ningún hueco. *Pendiente de confirmar con la cátedra.*
+- **Índice de fragmentación externa:** suma, tick a tick, de la memoria libre desde que entra a memoria el primer trabajo hasta que entra el último, como se vio en la materia (en la práctica todos llegan en el instante 0). "Entrar" es recibir la partición.
 
 ---
 
 ## vmsim: memoria virtual
 
-Simula la memoria virtual de un proceso con una cantidad fija de marcos, en dos modos que se eligen arriba: **reemplazo de páginas** y **traducción de direcciones con TLB**. Solo tiene interfaz web.
+Tiene tres modos, que se eligen arriba: **reemplazo de páginas** y **traducción de direcciones con TLB** simulan la memoria virtual de un proceso con una cantidad fija de marcos; **paginación y segmentación** sigue el camino de una dirección con tablas que da el usuario, como en los ejercicios de la práctica. Solo tiene interfaz web.
 
 ### Datos
 
@@ -286,6 +285,21 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 - **Invalidación:** si una página sale de memoria, su entrada en la TLB se borra.
 - **TAE, con las cuentas escritas:** el de la teoría de la materia, (1 − p) × t mem + p × t fallo, con p = tasa de fallos de página; el de la TLB, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con h = tasa de aciertos; y el simulado, el promedio de lo que costó cada acceso, que junta las dos cosas.
 - **Ejemplos:** localidad (la TLB acierta casi siempre), un ciclo más grande que la TLB (no acierta nunca) e invalidación.
+
+### Paginación y segmentación (tablas dadas)
+
+Sin memoria virtual ni TLB: las tablas ya están dadas y se sigue el camino de cada dirección, como en los ejercicios de la práctica. Hay tres casos:
+
+| Caso | Datos | Cómo se llega a la física |
+|---|---|---|
+| **Paginación** | bits de la dirección lógica, tamaño de página y la tabla de páginas (`5, 2, 7, -`: el marco de cada página; `-` = no está en memoria) | la página se busca en la tabla y el marco se **yuxtapone** con el desplazamiento |
+| **Segmentación** | la tabla de segmentos, un renglón por segmento con base y límite (`1400, 1000`); direcciones como `(segmento, desplazamiento)` | si el desplazamiento es menor que el límite, física = **base + desplazamiento**; si no, error de direccionamiento |
+| **Segmentación paginada** | bits de segmento, página y offset; dónde empieza la tabla de segmentos y cuánto ocupa cada entrada de las dos tablas; un renglón por segmento cargado: `10 \| 4000 \| 6:14` (segmento, dónde empieza su tabla de páginas, página:marco) | la entrada del segmento está en base + s × tamaño de entrada y dice dónde está su tabla de páginas; la de la página, en esa base + p × tamaño de entrada, y dice el marco; el marco se yuxtapone con el offset |
+
+- **Direcciones:** en decimal, `0x` hexa o `0b` binario. En segmentación paginada, una tira de 0 y 1 con tantas cifras como bits tiene la dirección se lee en binario (`1010110000111010`).
+- **El recorrido, paso a paso:** la dirección partida en cajas (cada parte encima de la tabla que la usa), las tablas como columnas de memoria con la entrada consultada y su cuenta, la yuxtaposición o la suma, y la memoria física con el dato. Las flechas se dibujan de a una con **Siguiente**; si la traducción se corta (segmento inexistente o no cargado, fuera del límite, página no presente), se ve dónde y por qué, y se sigue con la próxima dirección.
+- **Cálculos del programa** (paginación y segmentación paginada): cantidad mínima y máxima de segmentos y de páginas, tamaño de página y tamaño máximo de un programa, con la cuenta en potencias de 2, en palabras y en bytes (con el dato "bytes por palabra").
+- **Ejemplos:** paginación en hexa (el desplazamiento pasa igual: `0x1ABC` → `0x7ABC`), la tabla de segmentos de Silberschatz con el borde del límite, y un ejercicio de la práctica de segmentación paginada (`1010110000111010` con 4 | 3 | 9 bits y entradas de 3 y 2 palabras → 7226).
 
 ### Criterios de la simulación
 
@@ -373,7 +387,8 @@ src/
       ejemplos.py, web.py, servidor.py, static/
   vmsim/          Memoria virtual
       modelo.py, algoritmos.py, direcciones.py, tlb.py, accesos.py
-      ejemplos.py, web.py, servidor.py, static/
+      tablas.py, segpag.py, calculos.py (paginación y segmentación con tablas dadas)
+      ejemplos.py, web.py, web_tablas.py, servidor.py, static/
   discosim/       Planificación de disco
       modelo.py, algoritmos.py, tiempos.py
       ejemplos.py, web.py, servidor.py, static/
@@ -393,18 +408,13 @@ El proyecto se desarrolló con TDD. Los escenarios se calcularon a mano, o con e
 ## Pendiente de confirmar con la cátedra
 
 - **schedsim:** si la llegada de un proceso interrumpe al que corre para hacer el TIP.
-- **memsim:** la definición del índice de fragmentación externa y el formato JSON común.
+- **memsim:** el formato JSON común.
 - **vmsim:** los detalles del Reloj y del Reloj mejorado (por ejemplo, si el puntero avanza al cargar en un marco vacío y si, al buscar la víctima, se ponen en 0 los bits R de las páginas que se saltean) y si los fallos con marcos vacíos cuentan como fallos.
 - **discosim:**
   - si las pistas van de 0 a TP;
   - el modelo de tiempo de la consigna, en el que la distancia no influye en el taT;
   - qué significa "la mejor estrategia" cuando empatan.
 
-
 ## Autor
 
-Desarrollado por **Tiago Martín Caranchi** ([@Tiaguwu](https://github.com/Tiaguwu)) para la materia Sistemas Operativos de la UNTDF.
-
-## Licencia
-
-<!-- TODO: elegir una licencia. MIT es una buena opción para que la cátedra lo use y adapte libremente (anime.js ya es MIT). -->
+Desarrollado por Tiago Martín Caranchi ([@Tiaguwu](https://github.com/Tiaguwu)) para la materia Sistemas Operativos de la UNTDF.
