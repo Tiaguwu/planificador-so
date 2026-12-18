@@ -344,7 +344,15 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
 .simulacion.ancha { grid-template-columns: minmax(0, 1fr); }
 .simulacion.ancha .explicacion .navegacion { justify-content: flex-start; }
 .simulacion.ancha .explicacion .navegacion button { flex: 0 0 auto; min-width: 150px; }
-.diagrama { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin-top: 46px; }
+.diagrama { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 44px; row-gap: 0; margin-top: 10px; }
+.dcaja { grid-row: 1; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1.5px solid currentColor; border-radius: 10px; padding: 6px 14px; background: var(--superficie); }
+.dcaja .binario { font-size: 1.15rem; font-weight: 700; letter-spacing: .08em; color: inherit; }
+.dcaja small { color: var(--suave); font-size: .78rem; font-weight: 500; }
+.dfranja { grid-row: 2; grid-column: 1 / -1; height: 40px; }
+.dcol { grid-row: 3; }
+.dfisica { display: block; }
+.dcol code.cuenta { align-self: flex-start; max-width: 100%; }
+.dfisica .valor-grande { display: inline-block; }
 .dcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dcol h3 { margin: 0; font-size: .92rem; }
 .dcol.no-llega { opacity: .35; }
@@ -362,7 +370,7 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
 .calculos-cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 24px; }
 .calculos-cuerpo h3 { margin: 0 0 4px; font-size: .95rem; }
 .calculos-cuerpo p { margin: 0 0 4px; }
-@media (max-width: 900px) { .diagrama { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .diagrama { column-gap: 30px; } .dcaja .binario { font-size: .95rem; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -1446,13 +1454,13 @@ function bitsSeg(d) {
 }
 
 // Una tabla en memoria: la primera entrada, la buscada y puntos suspensivos entre medio
-function memoriaHtml({ base, tamEntrada, indice, filas, valorBuscado, vacia, idFila, etiqueta }) {
+function memoriaHtml({ base, tamEntrada, indice, filas, valorBuscado, vacia, idFila, idPrimera, etiqueta }) {
   const dir = (i) => base + i * tamEntrada;
   const renglon = (i, clase, contenido, id = "") =>
     `<div class="mfila"${id ? ` id="${id}"` : ""}><span class="mdir num">${dir(i)}</span><span class="mcelda ${clase}">${contenido}</span></div>`;
   let html = "";
   if (indice > 0) {
-    html += renglon(0, "", filas[0] !== undefined ? `${etiqueta} 0 → ${filas[0] === null ? "–" : filas[0]}` : `${etiqueta} 0`);
+    html += renglon(0, "", filas[0] !== undefined ? `${etiqueta} 0 → ${filas[0] === null ? "–" : filas[0]}` : `${etiqueta} 0`, idPrimera);
     if (indice > 1) html += '<div class="mpuntos">⋮</div>';
   }
   html += renglon(indice, vacia ? "mal" : "usada", vacia ? `${etiqueta} ${indice}: vacía` : `${etiqueta} ${indice} <b>${valorBuscado}</b>`, idFila);
@@ -1464,40 +1472,47 @@ function dibujarDiagramaSeg() {
   const d = tb.direcciones[tbActual];
   const f = tb.formato;
   const u = unidadTb();
+  const b = (n, ancho) => n.toString(2).padStart(ancho, "0");
   $("tb_tipo").textContent = `Dirección lógica de ${f.bits_total} bits`;
   $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
-  $("tb_binario").innerHTML = bitsSeg(d);
-  $("tb_partes").innerHTML = `<span class="bits-s">segmento ${d.segmento}</span> (${f.bits_segmento} bits), <span class="bits-p">página ${d.pagina}</span> (${f.bits_pagina} bits) y <span class="bits-d">offset ${d.offset}</span> (${f.bits_offset} bits)`;
+  $("tb_binario").innerHTML = "";
+  $("tb_partes").textContent = "";
 
   const seg = tb.segmentos.find((s) => s.segmento === d.segmento);
   const filasSeg = Object.fromEntries(tb.segmentos.map((s) => [s.segmento, s.base_paginas]));
   const llegaPag = d.base_paginas !== null;
   const llegaFisica = d.fisica !== null;
-  const cols = [];
+  const tamPag = tb.calculos.tamanio_pagina;
 
-  cols.push(`<div class="dcol${""}"><h3>1. Tabla de segmentos</h3>
+  // Fila 1: la dirección partida, cada parte encima de la columna que la usa
+  const cajas = `
+    <div class="dcaja bits-s" id="dg_bs" style="grid-column:1"><span class="binario">${b(d.segmento, f.bits_segmento)}</span><small>segmento ${d.segmento} · ${f.bits_segmento} bits</small></div>
+    <div class="dcaja bits-p" id="dg_bp" style="grid-column:2"><span class="binario">${b(d.pagina, f.bits_pagina)}</span><small>página ${d.pagina} · ${f.bits_pagina} bits</small></div>
+    <div class="dcaja bits-d" id="dg_bo" style="grid-column:3"><span class="binario">${b(d.offset, f.bits_offset)}</span><small>offset ${d.offset} · ${f.bits_offset} bits</small></div>`;
+
+  // Fila 3: las cuatro columnas del recorrido
+  const cols = [];
+  cols.push(`<div class="dcol" style="grid-column:1"><h3 id="dg_h1">1. Tabla de segmentos</h3>
     <span class="nota">empieza en ${tb.base_segmentos}; cada entrada ocupa ${tb.entrada_segmento} ${u}</span>
     ${memoriaHtml({ base: tb.base_segmentos, tamEntrada: tb.entrada_segmento, indice: d.segmento, filas: filasSeg,
                     valorBuscado: `→ tabla en ${d.base_paginas}`, vacia: !llegaPag, idFila: "dg_segfila", etiqueta: "seg" })}
     <code class="cuenta">${tb.base_segmentos} + ${d.segmento} × ${tb.entrada_segmento} = ${d.entrada_segmento}</code></div>`);
 
   const filasPag = seg ? Object.fromEntries(seg.paginas.map((p) => [p.pagina, p.marco === null ? null : `marco ${p.marco}`])) : {};
-  cols.push(`<div class="dcol${llegaPag ? "" : " no-llega"}"><h3${llegaPag ? ' id="dg_pagcab"' : ""}>2. Tabla de páginas del segmento ${d.segmento}</h3>
+  cols.push(`<div class="dcol${llegaPag ? "" : " no-llega"}" style="grid-column:2"><h3${llegaPag ? ' id="dg_h2"' : ""}>2. Tabla de páginas del segmento ${d.segmento}</h3>
     ${llegaPag ? `<span class="nota">empieza en ${d.base_paginas}; cada entrada ocupa ${tb.entrada_pagina} ${u}</span>
     ${memoriaHtml({ base: d.base_paginas, tamEntrada: tb.entrada_pagina, indice: d.pagina, filas: filasPag,
-                    valorBuscado: `→ marco ${d.marco}`, vacia: !llegaFisica, idFila: "dg_pagfila", etiqueta: "pág" })}
+                    valorBuscado: `→ marco ${d.marco}`, vacia: !llegaFisica, idFila: "dg_pagfila", idPrimera: "dg_pag0", etiqueta: "pág" })}
     <code class="cuenta">${d.base_paginas} + ${d.pagina} × ${tb.entrada_pagina} = ${d.entrada_pagina}</code>` : ""}</div>`);
 
-  const b = (n, ancho) => n.toString(2).padStart(ancho, "0");
-  const tamPag = tb.calculos.tamanio_pagina;
-  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}"><h3>3. Yuxtaponer</h3>
-    ${llegaFisica ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${b(d.marco, 1)}</span><span class="bits-d" id="dg_yo">${b(d.offset, f.bits_offset)}</span></span>
+  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}" style="grid-column:3"><h3${llegaFisica ? ' id="dg_h3"' : ""}>3. Yuxtaponer</h3>
+    ${llegaFisica ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${b(d.marco, 1)}</span><span class="bits-d">${b(d.offset, f.bits_offset)}</span></span>
     <span class="nota">marco ${d.marco} pegado al offset ${d.offset}</span>
-    <span class="valor-grande num" id="dg_yr">${d.fisica}</span>
+    <span class="dfisica"><span class="valor-grande num" id="dg_yr">${d.fisica}</span></span>
     <code class="cuenta">${d.marco} × ${tamPag} + ${d.offset} = ${d.fisica}</code>` : ""}</div>`);
 
   const inicioMarco = llegaFisica ? d.marco * tamPag : 0;
-  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}"><h3>4. Memoria física</h3>
+  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}" style="grid-column:4"><h3>4. Memoria física</h3>
     ${llegaFisica ? `<span class="nota">el marco ${d.marco} va de ${inicioMarco} a ${inicioMarco + tamPag - 1}</span>
     <div class="memoria-col">
       ${d.offset > 0 ? `<div class="mfila"><span class="mdir num">${inicioMarco}</span><span class="mcelda">inicio del marco</span></div><div class="mpuntos">⋮</div>` : ""}
@@ -1508,42 +1523,54 @@ function dibujarDiagramaSeg() {
   document.querySelector("#vistaTb .simulacion").classList.add("ancha");
   const etapas = $("tb_etapas");
   etapas.className = "diagrama";
-  etapas.innerHTML = cols.join("");
+  etapas.innerHTML = cajas + '<div class="dfranja" aria-hidden="true"></div>' + cols.join("");
   requestAnimationFrame(dibujarFlechasSeg);
 }
 
-// Flechas del dibujo de la carpeta, calculadas con la posición de cada cosa
+// Flechas que solo pasan por lugares vacíos: rectas hacia abajo por la franja entre la
+// dirección y las columnas, y curvas dentro del pasillo entre una columna y la siguiente.
 function dibujarFlechasSeg() {
   const svg = $("tb_flechas");
   if (!tb || tb.modo !== "segmentada" || $("vistaTb").hidden) { svg.innerHTML = ""; return; }
   const caja = svg.parentElement.getBoundingClientRect();
-  const punto = (id, lado) => {
+  const rect = (id) => {
     const e = document.getElementById(id);
     if (!e) return null;
     const r = e.getBoundingClientRect();
-    const x = { izq: r.left, der: r.right, centro: r.left + r.width / 2 }[lado.x] - caja.left;
-    const y = { arriba: r.top, abajo: r.bottom, medio: r.top + r.height / 2 }[lado.y] - caja.top;
-    return [x, y];
+    return { izq: r.left - caja.left, der: r.right - caja.left, arriba: r.top - caja.top, abajo: r.bottom - caja.top, medio: r.top + r.height / 2 - caja.top, centro: r.left + r.width / 2 - caja.left };
   };
+  const bajar = (de, a) => {
+    const p = rect(de);
+    const q = rect(a);
+    if (!p || !q) return null;
+    return `M${p.centro} ${p.abajo + 3} L${p.centro} ${q.arriba - 5}`;
+  };
+  // Sale a la derecha a su misma altura y dobla recién en el pasillo antes de la columna de destino
+  const cruzar = (de, a) => {
+    const p = rect(de);
+    const q = rect(a);
+    if (!p || !q) return null;
+    const x1 = p.der + 3;
+    const y1 = p.medio;
+    const x2 = q.izq - 5;
+    const y2 = q.medio;
+    const xm = Math.max((x1 + x2) / 2, x2 - 22);
+    const recto = Math.max(x1, xm - 18);
+    return `M${x1} ${y1} L${recto} ${y1} C${xm} ${y1} ${xm} ${y2} ${x2} ${y2}`;
+  };
+  const pag0 = document.getElementById("dg_pag0") ? "dg_pag0" : "dg_pagfila";
   const tramos = [
-    ["dg_bs", { x: "centro", y: "abajo" }, "dg_segfila", { x: "izq", y: "medio" }, "s"],
-    ["dg_segfila", { x: "der", y: "medio" }, "dg_pagcab", { x: "izq", y: "medio" }, "n"],
-    ["dg_bp", { x: "centro", y: "abajo" }, "dg_pagfila", { x: "izq", y: "medio" }, "p"],
-    ["dg_pagfila", { x: "der", y: "medio" }, "dg_ym", { x: "centro", y: "arriba" }, "m"],
-    ["dg_bo", { x: "centro", y: "abajo" }, "dg_yo", { x: "centro", y: "arriba" }, "d"],
-    ["dg_yr", { x: "der", y: "medio" }, "dg_memfila", { x: "izq", y: "medio" }, "n"],
+    [bajar("dg_bs", "dg_h1"), "s"],
+    [cruzar("dg_segfila", pag0), "n"],
+    [bajar("dg_bp", "dg_h2"), "p"],
+    [cruzar("dg_pagfila", "dg_ym"), "m"],
+    [bajar("dg_bo", "dg_h3"), "d"],
+    [cruzar("dg_yr", "dg_memfila"), "n"],
   ];
-  let html = `<defs>${["s", "p", "d", "m", "n"].map((c) => `<marker id="punta-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="punta-${c}"/></marker>`).join("")}</defs>`;
-  for (const [de, ladoDe, a, ladoA, color] of tramos) {
-    const p = punto(de, ladoDe);
-    const q = punto(a, ladoA);
-    if (!p || !q) continue;
-    const [x1, y1] = p;
-    const [x2, y2] = q;
-    const c1 = ladoDe.y === "abajo" ? [x1, y1 + Math.max(30, (y2 - y1) * 0.6)] : [x1 + Math.max(24, (x2 - x1) * 0.5), y1];
-    const c2 = ladoA.y === "arriba" ? [x2, y2 - Math.max(30, (y2 - y1) * 0.5)] : [x2 - Math.max(24, (x2 - x1) * 0.5), y2];
-    html += `<path class="flecha flecha-${color}" d="M${x1} ${y1} C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${x2} ${y2}" marker-end="url(#punta-${color})"/>`;
-  }
+  let html = `<defs>${["s", "p", "d", "m", "n"].map((c) => `<marker id="punta-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="punta-${c}"/></marker>`).join("")}</defs>`;
+  tramos.forEach(([d, color]) => {
+    html += d ? `<path class="flecha flecha-${color}" d="${d}" marker-end="url(#punta-${color})"/>` : '<path class="flecha" d="M0 0"/>';
+  });
   svg.setAttribute("width", caja.width);
   svg.setAttribute("height", caja.height);
   svg.innerHTML = html;
