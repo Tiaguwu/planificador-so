@@ -2,7 +2,7 @@
 
 Datos (todo texto, como lo escribe la página):
 - modo: paginacion, segmentacion o segmentada (sin distinguir mayúsculas).
-- tamanio_pagina: en paginación.
+- tamanio_pagina y bits_direccion (16 si falta): en paginación (VM-36).
 - paginas (paginación): marcos en orden de página, "5, 2, 7, -" (- = no presente).
 - segmentos (segmentación): un renglón por segmento (o separados por ;), en orden de
   número, con "base, límite".
@@ -18,6 +18,7 @@ Datos (todo texto, como lo escribe la página):
 import re
 from dataclasses import asdict
 
+from vmsim.calculos import calcular_paginacion
 from vmsim.direcciones import bits_desplazamiento, leer_direcciones
 from vmsim.segpag import Formato, Segmento, Tablas, traducir_segpag
 from vmsim.tablas import traducir_paginacion, traducir_segmentacion
@@ -42,12 +43,19 @@ def traducir_tablas(datos):
 
 def _paginacion(datos):
     tamanio = _leer_tamanio(datos)
+    calculos = calcular_paginacion(_entero(datos, "bits_direccion", "bits de la dirección lógica", 16), tamanio)
     paginas = _leer_paginas(datos.get("paginas", ""), "tabla de páginas")
+    if len(paginas) > calculos.max_paginas:
+        raise ValueError(f"tabla de páginas: con {calculos.bits_pagina} bits de página hay como máximo "
+                         f"{calculos.max_paginas} páginas, y la tabla tiene {len(paginas)}")
     tabla = dict(enumerate(paginas))
     direcciones = [d.valor for d in _leer_lista_direcciones(datos)]
+    for numero, direccion in enumerate(direcciones, start=1):
+        if direccion >= 2 ** calculos.bits_direccion:
+            raise ValueError(f"dirección {numero}: {direccion} no entra en {calculos.bits_direccion} bits")
     traducciones = [(d, traducir_paginacion(d, tamanio, tabla)) for d in direcciones]
     return {"modo": "paginacion", "tamanio_pagina": tamanio, "bits_desplazamiento": bits_desplazamiento(tamanio),
-            "paginas": paginas, **_resultado(traducciones)}
+            "paginas": paginas, "calculos": asdict(calculos), **_resultado(traducciones)}
 
 
 def _segmentacion(datos):
@@ -230,7 +238,7 @@ def _numero(texto, nombre):
 EJEMPLOS_TABLAS = [
     {
         "nombre": "Paginación: el desplazamiento pasa igual",
-        "datos": {"modo": "paginacion", "tamanio_pagina": 4096, "paginas": "3, 7, -, 1",
+        "datos": {"modo": "paginacion", "tamanio_pagina": 4096, "bits_direccion": 16, "paginas": "3, 7, -, 1",
                   "direcciones": "0x0ABC, 0x1ABC, 0x2010, 0x3FFF"},
         "conclusion": ("Con páginas de 4096 bytes (0x1000), los tres dígitos hexa de abajo son el desplazamiento "
                        "y pasan iguales a la dirección física: 0x1ABC va a 0x7ABC. Solo cambia el dígito de arriba, "

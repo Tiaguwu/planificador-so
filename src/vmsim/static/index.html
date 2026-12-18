@@ -353,6 +353,7 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
 .dfisica { display: block; }
 .dcol code.cuenta { align-self: flex-start; max-width: 100%; }
 .dfisica .valor-grande { display: inline-block; }
+.dfisica-par { display: inline-block; }
 .dcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .dcol h3 { margin: 0; font-size: .92rem; }
 .dcol.no-llega { opacity: .35; }
@@ -364,6 +365,10 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
 .mcelda.usada { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
 .mcelda.mal { border-color: var(--fallo); color: var(--fallo); font-weight: 700; }
 .mpuntos { color: var(--suave); padding-left: 4.3em; line-height: 1; }
+.mfila.sin-dir { grid-template-columns: 1fr; }
+.memoria-col:has(.sin-dir) .mpuntos { padding-left: 1em; }
+.dcol .compara { font-size: 1.25rem; align-self: flex-start; }
+.dcol code.cuenta#dg_suma { white-space: pre; }
 .dcol code.cuenta, .calculos code.cuenta { font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; background: var(--hundido); border-radius: 6px; padding: 4px 8px; white-space: nowrap; overflow-x: auto; }
 .binario.yux { font-size: 1rem; }
 .valor-grande { font-size: 1.3rem; font-weight: 700; }
@@ -474,7 +479,7 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
       </div>
       <label class="politica" id="tb_tamanioCampo">Tamaño de página
         <select id="tb_tamanio"><option>256</option><option>512</option><option selected>1024</option><option>2048</option><option>4096</option><option>8192</option></select>
-        <small class="nota" style="margin:0">en bytes: define cuántos bits son desplazamiento</small>
+        <small class="nota" style="margin:0">en la unidad de la memoria: define cuántos bits son desplazamiento</small>
       </label>
       <div class="campos-seg" id="tb_segCampos" hidden>
         <label>Bits de segmento <input type="number" id="tb_bs" min="1" max="16"></label>
@@ -483,6 +488,9 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
         <label>La tabla de segmentos empieza en <input type="number" id="tb_base" min="0"></label>
         <label>Cada entrada de la tabla de segmentos ocupa <input type="number" id="tb_es" min="1"></label>
         <label>Cada entrada de la tabla de páginas ocupa <input type="number" id="tb_ep" min="1"></label>
+      </div>
+      <div class="campos-seg" id="tb_unidadCampos">
+        <label id="tb_bdCampo">Bits de la dirección lógica <input type="number" id="tb_bd" min="2" max="32"></label>
         <label>La memoria se direcciona por
           <select id="tb_unidad"><option value="palabras">palabras</option><option value="bytes">bytes</option></select></label>
         <label>Bytes por palabra <input type="number" id="tb_bpp" min="1" max="16"></label>
@@ -1287,7 +1295,8 @@ function recuperarT() {
 // ===================== Paginación y segmentación con tablas dadas (VM-32) =====================
 
 const TB_POR_DEFECTO = {
-  paginacion: { tamanio: "1024", tabla: "5, 2, 7, -", direcciones: "2100, 0, 1023, 1024, 3500" },
+  paginacion: { tamanio: "1024", tabla: "5, 2, 7, -", direcciones: "2100, 0, 1023, 1024, 3500",
+                bits_direccion: "16", unidad: "bytes", bytes_por_palabra: "4" },
   segmentacion: { tamanio: "1024", tabla: "1400, 1000\n6300, 400\n4300, 400\n3200, 1100\n4700, 1000",
                   direcciones: "(2, 53), (3, 852), (1, 399), (1, 400), (0, 1222), (7, 1)" },
   segmentada: { tamanio: "1024", tabla: "10 | 4000 | 6:14", direcciones: "1010110000111010, 1010000000000101, 0011000000000000",
@@ -1315,7 +1324,7 @@ const hx = (n) => "0x" + n.toString(16).toUpperCase();
 
 function guardarCamposTb() {
   tbEstado[tbModo] = { ...tbEstado[tbModo], tamanio: $("tb_tamanio").value, tabla: $("tb_tablaTexto").value, direcciones: $("tb_direcciones").value };
-  if (tbModo === "segmentada") Object.entries(SEG_CAMPOS).forEach(([clave, id]) => { tbEstado.segmentada[clave] = $(id).value; });
+  Object.entries(CAMPOS_TB[tbModo]).forEach(([clave, id]) => { tbEstado[tbModo][clave] = $(id).value; });
 }
 
 function ponerCamposTb() {
@@ -1330,13 +1339,15 @@ function ponerCamposTb() {
   $("tb_dirAyuda").textContent = ayudaDir;
   $("tb_tamanioCampo").hidden = tbModo !== "paginacion";
   $("tb_segCampos").hidden = tbModo !== "segmentada";
-  if (tbModo === "segmentada") Object.entries(SEG_CAMPOS).forEach(([clave, id]) => { $(id).value = e[clave] ?? TB_POR_DEFECTO.segmentada[clave]; });
+  $("tb_unidadCampos").hidden = tbModo === "segmentacion";
+  $("tb_bdCampo").hidden = tbModo !== "paginacion";
+  Object.entries(CAMPOS_TB[tbModo]).forEach(([clave, id]) => { $(id).value = e[clave] ?? TB_POR_DEFECTO[tbModo][clave]; });
 }
 
 function datosTb() {
   const e = tbEstado[tbModo];
   const d = { modo: tbModo, direcciones: e.direcciones };
-  if (tbModo === "paginacion") d.tamanio_pagina = e.tamanio;
+  if (tbModo === "paginacion") { d.tamanio_pagina = e.tamanio; d.bits_direccion = e.bits_direccion ?? TB_POR_DEFECTO.paginacion.bits_direccion; }
   d[tbModo === "paginacion" ? "paginas" : "segmentos"] = e.tabla;
   if (tbModo === "segmentada") ["bits_segmento", "bits_pagina", "bits_offset", "base_segmentos", "entrada_segmento", "entrada_pagina"].forEach((k) => { d[k] = e[k]; });
   return d;
@@ -1363,7 +1374,7 @@ async function traducirTb() {
   $("tb_paso").max = r.direcciones.length - 1;
   const n = r.direcciones.length;
   let datosTexto = `${n} ${n === 1 ? "dirección" : "direcciones"}: ${r.validas} ${r.validas === 1 ? "válida" : "válidas"}, ${r.invalidas} con error. `;
-  if (r.modo === "paginacion") datosTexto += `Páginas de ${r.tamanio_pagina} bytes (${r.bits_desplazamiento} bits de desplazamiento); la tabla tiene ${r.paginas.length} páginas.`;
+  if (r.modo === "paginacion") datosTexto += `Dirección de ${r.calculos.bits_direccion} bits (${r.calculos.bits_pagina} de página | ${r.calculos.bits_offset} de desplazamiento); páginas de ${r.tamanio_pagina} ${unidadTb()}; la tabla tiene ${r.paginas.length} páginas.`;
   else if (r.modo === "segmentacion") datosTexto += `${r.segmentos.length} segmentos con base y límite.`;
   else datosTexto += `Dirección de ${r.formato.bits_total} bits (${r.formato.bits_segmento} | ${r.formato.bits_pagina} | ${r.formato.bits_offset}); tabla de segmentos en ${r.base_segmentos}, entradas de ${r.entrada_segmento} y ${r.entrada_pagina} ${unidadTb()}; ${r.segmentos.length} ${r.segmentos.length === 1 ? "segmento cargado" : "segmentos cargados"}.`;
   $("resumenTablas").textContent = datosTexto;
@@ -1380,53 +1391,24 @@ async function traducirTb() {
 let tbTemporizador = null;
 function traducirTbPronto() { clearTimeout(tbTemporizador); tbTemporizador = setTimeout(traducirTb, 350); }
 
-// Bits de página y de marco con el mismo ancho, para que se vea qué se reemplaza
-function anchoPagina() {
-  const tablas = tb.modo === "paginacion" ? [tb.paginas] : (tb.segmentos || []).map((s) => s.paginas || []);
-  const numeros = [1];
-  tablas.forEach((t) => { numeros.push(t.length - 1); t.forEach((m) => { if (m !== null) numeros.push(m); }); });
-  tb.direcciones.forEach((d) => { if (d.pagina !== null) numeros.push(d.pagina); });
-  return Math.max(...numeros).toString(2).length;
-}
-
-function binarioPagDesp(pagina, desplazamiento, claseArriba = "bits-p") {
-  return `<span class="${claseArriba}">${pagina.toString(2).padStart(anchoPagina(), "0")}</span>` +
-         `<span class="bits-d">${desplazamiento.toString(2).padStart(tb.bits_desplazamiento, "0")}</span>`;
-}
-
 function logicaTexto(d) {
   return tb.modo === "paginacion" ? `${d.logica}` : `(${d.logica[0]}, ${d.logica[1]})`;
 }
 
-function etapaHtml(titulo, insignia, cuerpo, llega) {
-  const ins = insignia === null ? "" : `<span class="insignia ${insignia[0] ? "si" : "no"}">${insignia[1]}</span>`;
-  return `<div class="etapa${llega ? "" : " no-llega"}"><h3>${titulo} ${llega ? ins : ""}</h3>${cuerpo}</div>`;
-}
-
-function tablaPaginasHtml(paginas, pagina, valida) {
-  const filas = paginas.map((m, p) => {
-    const clase = p === pagina ? (valida ? "usada" : "mal") : "";
-    return `<tr><th>${p}</th><td class="${clase}">${m === null ? "–" : m}</td></tr>`;
-  }).join("");
-  const fuera = pagina !== null && pagina >= paginas.length ? `<tr><th>${pagina}</th><td class="mal">no figura</td></tr>` : "";
-  return `<div class="tabla-larga"><table><tr><th>Pág.</th><th>Marco</th></tr>${filas}${fuera}</table></div>`;
-}
-
-function fisicaYuxtapuestaHtml(d) {
-  const t = tb.tamanio_pagina;
-  return `<span class="valor-grande num">${d.fisica} <small class="nota">(${hx(d.fisica)})</small></span>
-    <span class="binario" style="font-size:.95rem">${binarioPagDesp(d.marco, d.desplazamiento, "bits-m")}</span>
-    <span class="nota">se pega el <span class="bits-m">marco ${d.marco}</span> con el <span class="bits-d">desplazamiento ${d.desplazamiento}</span> = ${d.marco} × ${t} + ${d.desplazamiento}</span>`;
-}
-
 // ---------- Segmentación paginada como en la práctica (VM-33): diagrama del recorrido ----------
 
-const SEG_CAMPOS = { bits_segmento: "tb_bs", bits_pagina: "tb_bp", bits_offset: "tb_bo", base_segmentos: "tb_base",
-                     entrada_segmento: "tb_es", entrada_pagina: "tb_ep", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" };
+// Campos del editor que tiene cada caso, además de la tabla y las direcciones
+const CAMPOS_TB = {
+  paginacion: { bits_direccion: "tb_bd", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" },
+  segmentacion: {},
+  segmentada: { bits_segmento: "tb_bs", bits_pagina: "tb_bp", bits_offset: "tb_bo", base_segmentos: "tb_base",
+                entrada_segmento: "tb_es", entrada_pagina: "tb_ep", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" },
+};
+const IDS_CAMPOS_TB = [...new Set(Object.values(CAMPOS_TB).flatMap((c) => Object.values(c)))];
 
 const potencia = (b) => `2<sup>${b}</sup>`;
-const unidadTb = () => tbEstado.segmentada.unidad || "palabras";
-const bytesPorPalabra = () => Math.max(1, Number(tbEstado.segmentada.bytes_por_palabra) || 1);
+const unidadTb = () => (tbEstado[tbModo] && tbEstado[tbModo].unidad) || "palabras";
+const bytesPorPalabra = () => Math.max(1, Number(tbEstado[tbModo] && tbEstado[tbModo].bytes_por_palabra) || 1);
 
 function conK(n) {
   if (n >= 1048576 && n % 1048576 === 0) return ` (${n / 1048576} M)`;
@@ -1453,103 +1435,180 @@ function bitsSeg(d) {
          `<span class="bits-d" id="dg_bo">${b(d.offset, f.bits_offset)}</span>`;
 }
 
-// Una tabla en memoria: la primera entrada, la buscada y puntos suspensivos entre medio
-function memoriaHtml({ base, tamEntrada, indice, filas, valorBuscado, vacia, idFila, idPrimera, etiqueta }) {
+// Una tabla como columna de memoria: la primera entrada, la buscada y puntos suspensivos.
+// Con sinDir no se muestran direcciones (tablas que no se ubicaron en memoria).
+function memoriaHtml({ base = 0, tamEntrada = 1, indice, filas, valorBuscado, vacia, textoVacia = "vacía", idFila, idPrimera, etiqueta, sinDir = false }) {
   const dir = (i) => base + i * tamEntrada;
   const renglon = (i, clase, contenido, id = "") =>
-    `<div class="mfila"${id ? ` id="${id}"` : ""}><span class="mdir num">${dir(i)}</span><span class="mcelda ${clase}">${contenido}</span></div>`;
+    `<div class="mfila${sinDir ? " sin-dir" : ""}"${id ? ` id="${id}"` : ""}>${sinDir ? "" : `<span class="mdir num">${dir(i)}</span>`}<span class="mcelda ${clase}">${contenido}</span></div>`;
   let html = "";
   if (indice > 0) {
     html += renglon(0, "", filas[0] !== undefined ? `${etiqueta} 0 → ${filas[0] === null ? "–" : filas[0]}` : `${etiqueta} 0`, idPrimera);
     if (indice > 1) html += '<div class="mpuntos">⋮</div>';
   }
-  html += renglon(indice, vacia ? "mal" : "usada", vacia ? `${etiqueta} ${indice}: vacía` : `${etiqueta} ${indice} <b>${valorBuscado}</b>`, idFila);
+  html += renglon(indice, vacia ? "mal" : "usada", vacia ? `${etiqueta} ${indice}: ${textoVacia}` : `${etiqueta} ${indice} <b>${valorBuscado}</b>`, idFila);
   html += '<div class="mpuntos">⋮</div>';
   return `<div class="memoria-col">${html}</div>`;
+}
+
+// Tramos de flecha del diagrama actual: [tipo ("bajar" | "cruzar"), desde, hasta (id o lista de ids), color, columna en que aparece]
+let tramosTb = [];
+const binN = (n, ancho) => n.toString(2).padStart(ancho, "0");
+
+function caja(col, clase, id, valor, texto) {
+  return `<div class="dcaja ${clase}" id="${id}" style="grid-column:${col}"><span class="binario">${valor}</span><small>${texto}</small></div>`;
+}
+
+function columna(col, llega, titulo, idTitulo, cuerpo) {
+  return `<div class="dcol${llega ? "" : " no-llega"}" style="grid-column:${col}"><h3${llega && idTitulo ? ` id="${idTitulo}"` : ""}>${titulo}</h3>${llega ? cuerpo : ""}</div>`;
+}
+
+function memoriaFisicaHtml(desde, hasta, queEs, fisica) {
+  return `<span class="nota">${queEs} va de ${desde} a ${hasta}</span>
+    <div class="memoria-col">
+      ${fisica > desde ? `<div class="mfila"><span class="mdir num">${desde}</span><span class="mcelda">inicio</span></div><div class="mpuntos">⋮</div>` : ""}
+      <div class="mfila" id="dg_memfila"><span class="mdir num">${fisica}</span><span class="mcelda usada"><b>dato</b></span></div>
+      <div class="mpuntos">⋮</div>
+    </div>`;
+}
+
+function renderDiagrama(columnas, cajas, cols, tramos) {
+  document.querySelector("#vistaTb .simulacion").classList.add("ancha");
+  $("tb_binario").innerHTML = "";
+  $("tb_partes").textContent = "";
+  const etapas = $("tb_etapas");
+  etapas.className = "diagrama";
+  etapas.style.gridTemplateColumns = `repeat(${columnas}, minmax(0, 1fr))`;
+  etapas.innerHTML = cajas.join("") + '<div class="dfranja" aria-hidden="true"></div>' + cols.join("");
+  tramosTb = tramos;
+  requestAnimationFrame(dibujarFlechasTb);
+}
+
+function dibujarDiagramaPag() {
+  const d = tb.direcciones[tbActual];
+  const c = tb.calculos;
+  const t = tb.tamanio_pagina;
+  const presente = d.error === null;
+  $("tb_tipo").textContent = `Dirección lógica de ${c.bits_direccion} bits`;
+  $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
+  const cajas = [
+    caja(1, "bits-p", "dg_bp", binN(d.pagina, c.bits_pagina), `página ${d.pagina} · ${c.bits_pagina} bits`),
+    caja(2, "bits-d", "dg_bo", binN(d.desplazamiento, c.bits_offset), `desplazamiento ${d.desplazamiento} · ${c.bits_offset} bits`),
+  ];
+  const filas = Object.fromEntries(tb.paginas.map((m, p) => [p, m === null ? null : `marco ${m}`]));
+  const noFigura = d.pagina >= tb.paginas.length;
+  const cols = [
+    columna(1, true, "1. Tabla de páginas", "dg_h1", `<span class="nota">${tb.paginas.length} páginas; – = no está en memoria</span>
+      ${memoriaHtml({ indice: d.pagina, filas, valorBuscado: `→ marco ${d.marco}`, vacia: !presente, textoVacia: noFigura ? "no figura" : "no está en memoria",
+                      idFila: "dg_pagfila", etiqueta: "pág", sinDir: true })}`),
+    columna(2, presente, "2. Yuxtaponer", "dg_h2", presente ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${binN(d.marco, Math.max(c.bits_pagina, d.marco.toString(2).length))}</span><span class="bits-d">${binN(d.desplazamiento, c.bits_offset)}</span></span>
+      <span class="nota">marco ${d.marco} pegado al desplazamiento ${d.desplazamiento}</span>
+      <span class="dfisica"><span class="dfisica-par" id="dg_yr"><span class="valor-grande num">${d.fisica}</span> <small class="nota">${hx(d.fisica)}</small></span></span>
+      <code class="cuenta">${d.marco} × ${t} + ${d.desplazamiento} = ${d.fisica}</code>` : ""),
+    columna(3, presente, "3. Memoria física", null, presente ? memoriaFisicaHtml(d.marco * t, d.marco * t + t - 1, `el marco ${d.marco}`, d.fisica) : ""),
+  ];
+  renderDiagrama(3, cajas, cols, [
+    ["bajar", "dg_bp", "dg_h1", "p", 1],
+    ["cruzar", "dg_pagfila", "dg_ym", "m", 2],
+    ["bajar", "dg_bo", "dg_h2", "d", 2],
+    ["cruzar", "dg_yr", "dg_memfila", "n", 3],
+  ]);
+}
+
+function dibujarDiagramaSegSola() {
+  const d = tb.direcciones[tbActual];
+  const existe = d.error !== "SEGMENTO_INEXISTENTE";
+  const dentro = existe && d.error !== "FUERA_DE_LIMITE";
+  $("tb_tipo").textContent = "Dirección lógica (segmento, desplazamiento): ya viene partida";
+  $("tb_logica").textContent = logicaTexto(d);
+  const cajas = [
+    caja(1, "bits-s", "dg_bs", d.segmento, "segmento"),
+    caja(2, "bits-d", "dg_bo", d.desplazamiento, "desplazamiento"),
+  ];
+  const filas = Object.fromEntries(tb.segmentos.map((s, n) => [n, `base ${s.base} · límite ${s.limite}`]));
+  const ancho = String(d.fisica ?? 0).length;
+  const cols = [
+    columna(1, true, "1. Tabla de segmentos", "dg_h1", `<span class="nota">${tb.segmentos.length} segmentos, con base y límite</span>
+      ${memoriaHtml({ indice: d.segmento, filas, valorBuscado: `→ base ${d.base} · límite ${d.limite}`, vacia: !existe, textoVacia: "no existe",
+                      idFila: "dg_segfila", etiqueta: "seg", sinDir: true })}`),
+    columna(2, existe, "2. Límite", "dg_h2", existe ? `<span class="compara ${dentro ? "si" : "no"} num" id="dg_cmp">${d.desplazamiento} ${dentro ? "<" : "≥"} ${d.limite}</span>
+      <span class="nota">${dentro ? "el desplazamiento cae dentro del segmento" : "se sale del segmento: error de direccionamiento (trap)"}</span>` : ""),
+    columna(3, dentro, "3. Base + desplazamiento", "dg_h3", dentro ? `<code class="cuenta" id="dg_suma">  ${String(d.base).padStart(ancho)}  base
++ ${String(d.desplazamiento).padStart(ancho)}  desplazamiento
+= <b>${d.fisica}</b></code>
+      <span class="dfisica"><span class="valor-grande num" id="dg_yr">${d.fisica}</span></span>
+      <span class="nota">se suma: la base puede ser cualquier número</span>` : ""),
+    columna(4, dentro, "4. Memoria física", null, dentro ? memoriaFisicaHtml(d.base, d.base + d.limite - 1, `el segmento ${d.segmento}`, d.fisica) : ""),
+  ];
+  renderDiagrama(4, cajas, cols, [
+    ["bajar", "dg_bs", "dg_h1", "s", 1],
+    ["cruzar", "dg_segfila", "dg_cmp", "n", 2],
+    ["bajar", "dg_bo", "dg_h2", "d", 2],
+    ["cruzar", "dg_cmp", "dg_suma", "n", 3],
+    ["cruzar", "dg_yr", "dg_memfila", "n", 4],
+  ]);
 }
 
 function dibujarDiagramaSeg() {
   const d = tb.direcciones[tbActual];
   const f = tb.formato;
   const u = unidadTb();
-  const b = (n, ancho) => n.toString(2).padStart(ancho, "0");
   $("tb_tipo").textContent = `Dirección lógica de ${f.bits_total} bits`;
   $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
-  $("tb_binario").innerHTML = "";
-  $("tb_partes").textContent = "";
-
   const seg = tb.segmentos.find((s) => s.segmento === d.segmento);
   const filasSeg = Object.fromEntries(tb.segmentos.map((s) => [s.segmento, s.base_paginas]));
   const llegaPag = d.base_paginas !== null;
   const llegaFisica = d.fisica !== null;
   const tamPag = tb.calculos.tamanio_pagina;
-
-  // Fila 1: la dirección partida, cada parte encima de la columna que la usa
-  const cajas = `
-    <div class="dcaja bits-s" id="dg_bs" style="grid-column:1"><span class="binario">${b(d.segmento, f.bits_segmento)}</span><small>segmento ${d.segmento} · ${f.bits_segmento} bits</small></div>
-    <div class="dcaja bits-p" id="dg_bp" style="grid-column:2"><span class="binario">${b(d.pagina, f.bits_pagina)}</span><small>página ${d.pagina} · ${f.bits_pagina} bits</small></div>
-    <div class="dcaja bits-d" id="dg_bo" style="grid-column:3"><span class="binario">${b(d.offset, f.bits_offset)}</span><small>offset ${d.offset} · ${f.bits_offset} bits</small></div>`;
-
-  // Fila 3: las cuatro columnas del recorrido
-  const cols = [];
-  cols.push(`<div class="dcol" style="grid-column:1"><h3 id="dg_h1">1. Tabla de segmentos</h3>
-    <span class="nota">empieza en ${tb.base_segmentos}; cada entrada ocupa ${tb.entrada_segmento} ${u}</span>
-    ${memoriaHtml({ base: tb.base_segmentos, tamEntrada: tb.entrada_segmento, indice: d.segmento, filas: filasSeg,
-                    valorBuscado: `→ tabla en ${d.base_paginas}`, vacia: !llegaPag, idFila: "dg_segfila", etiqueta: "seg" })}
-    <code class="cuenta">${tb.base_segmentos} + ${d.segmento} × ${tb.entrada_segmento} = ${d.entrada_segmento}</code></div>`);
-
+  const cajas = [
+    caja(1, "bits-s", "dg_bs", binN(d.segmento, f.bits_segmento), `segmento ${d.segmento} · ${f.bits_segmento} bits`),
+    caja(2, "bits-p", "dg_bp", binN(d.pagina, f.bits_pagina), `página ${d.pagina} · ${f.bits_pagina} bits`),
+    caja(3, "bits-d", "dg_bo", binN(d.offset, f.bits_offset), `offset ${d.offset} · ${f.bits_offset} bits`),
+  ];
   const filasPag = seg ? Object.fromEntries(seg.paginas.map((p) => [p.pagina, p.marco === null ? null : `marco ${p.marco}`])) : {};
-  cols.push(`<div class="dcol${llegaPag ? "" : " no-llega"}" style="grid-column:2"><h3${llegaPag ? ' id="dg_h2"' : ""}>2. Tabla de páginas del segmento ${d.segmento}</h3>
-    ${llegaPag ? `<span class="nota">empieza en ${d.base_paginas}; cada entrada ocupa ${tb.entrada_pagina} ${u}</span>
-    ${memoriaHtml({ base: d.base_paginas, tamEntrada: tb.entrada_pagina, indice: d.pagina, filas: filasPag,
-                    valorBuscado: `→ marco ${d.marco}`, vacia: !llegaFisica, idFila: "dg_pagfila", idPrimera: "dg_pag0", etiqueta: "pág" })}
-    <code class="cuenta">${d.base_paginas} + ${d.pagina} × ${tb.entrada_pagina} = ${d.entrada_pagina}</code>` : ""}</div>`);
-
-  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}" style="grid-column:3"><h3${llegaFisica ? ' id="dg_h3"' : ""}>3. Yuxtaponer</h3>
-    ${llegaFisica ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${b(d.marco, 1)}</span><span class="bits-d">${b(d.offset, f.bits_offset)}</span></span>
-    <span class="nota">marco ${d.marco} pegado al offset ${d.offset}</span>
-    <span class="dfisica"><span class="valor-grande num" id="dg_yr">${d.fisica}</span></span>
-    <code class="cuenta">${d.marco} × ${tamPag} + ${d.offset} = ${d.fisica}</code>` : ""}</div>`);
-
-  const inicioMarco = llegaFisica ? d.marco * tamPag : 0;
-  cols.push(`<div class="dcol${llegaFisica ? "" : " no-llega"}" style="grid-column:4"><h3>4. Memoria física</h3>
-    ${llegaFisica ? `<span class="nota">el marco ${d.marco} va de ${inicioMarco} a ${inicioMarco + tamPag - 1}</span>
-    <div class="memoria-col">
-      ${d.offset > 0 ? `<div class="mfila"><span class="mdir num">${inicioMarco}</span><span class="mcelda">inicio del marco</span></div><div class="mpuntos">⋮</div>` : ""}
-      <div class="mfila" id="dg_memfila"><span class="mdir num">${d.fisica}</span><span class="mcelda usada"><b>dato</b></span></div>
-      <div class="mpuntos">⋮</div>
-    </div>` : ""}</div>`);
-
-  document.querySelector("#vistaTb .simulacion").classList.add("ancha");
-  const etapas = $("tb_etapas");
-  etapas.className = "diagrama";
-  etapas.innerHTML = cajas + '<div class="dfranja" aria-hidden="true"></div>' + cols.join("");
-  requestAnimationFrame(dibujarFlechasSeg);
+  const cols = [
+    columna(1, true, "1. Tabla de segmentos", "dg_h1", `<span class="nota">empieza en ${tb.base_segmentos}; cada entrada ocupa ${tb.entrada_segmento} ${u}</span>
+      ${memoriaHtml({ base: tb.base_segmentos, tamEntrada: tb.entrada_segmento, indice: d.segmento, filas: filasSeg,
+                      valorBuscado: `→ tabla en ${d.base_paginas}`, vacia: !llegaPag, idFila: "dg_segfila", etiqueta: "seg" })}
+      <code class="cuenta">${tb.base_segmentos} + ${d.segmento} × ${tb.entrada_segmento} = ${d.entrada_segmento}</code>`),
+    columna(2, llegaPag, `2. Tabla de páginas del segmento ${d.segmento}`, "dg_h2", llegaPag ? `<span class="nota">empieza en ${d.base_paginas}; cada entrada ocupa ${tb.entrada_pagina} ${u}</span>
+      ${memoriaHtml({ base: d.base_paginas, tamEntrada: tb.entrada_pagina, indice: d.pagina, filas: filasPag,
+                      valorBuscado: `→ marco ${d.marco}`, vacia: !llegaFisica, idFila: "dg_pagfila", idPrimera: "dg_pag0", etiqueta: "pág" })}
+      <code class="cuenta">${d.base_paginas} + ${d.pagina} × ${tb.entrada_pagina} = ${d.entrada_pagina}</code>` : ""),
+    columna(3, llegaFisica, "3. Yuxtaponer", "dg_h3", llegaFisica ? `<span class="binario yux"><span class="bits-m" id="dg_ym">${binN(d.marco, 1)}</span><span class="bits-d">${binN(d.offset, f.bits_offset)}</span></span>
+      <span class="nota">marco ${d.marco} pegado al offset ${d.offset}</span>
+      <span class="dfisica"><span class="valor-grande num" id="dg_yr">${d.fisica}</span></span>
+      <code class="cuenta">${d.marco} × ${tamPag} + ${d.offset} = ${d.fisica}</code>` : ""),
+    columna(4, llegaFisica, "4. Memoria física", null, llegaFisica ? memoriaFisicaHtml(d.marco * tamPag, d.marco * tamPag + tamPag - 1, `el marco ${d.marco}`, d.fisica) : ""),
+  ];
+  renderDiagrama(4, cajas, cols, [
+    ["bajar", "dg_bs", "dg_h1", "s", 1],
+    ["cruzar", "dg_segfila", ["dg_pag0", "dg_pagfila"], "n", 2],
+    ["bajar", "dg_bp", "dg_h2", "p", 2],
+    ["cruzar", "dg_pagfila", "dg_ym", "m", 3],
+    ["bajar", "dg_bo", "dg_h3", "d", 3],
+    ["cruzar", "dg_yr", "dg_memfila", "n", 4],
+  ]);
 }
 
 // Flechas que solo pasan por lugares vacíos: rectas hacia abajo por la franja entre la
-// dirección y las columnas, y curvas dentro del pasillo entre una columna y la siguiente.
-function dibujarFlechasSeg() {
+// dirección y las columnas, y, entre columnas, a la altura de su origen hasta el pasillo,
+// donde doblan hacia su destino.
+function dibujarFlechasTb() {
   const svg = $("tb_flechas");
-  if (!tb || tb.modo !== "segmentada" || $("vistaTb").hidden) { svg.innerHTML = ""; return; }
+  if (!tb || $("vistaTb").hidden || !$("tb_etapas").classList.contains("diagrama")) { svg.innerHTML = ""; return; }
   const caja = svg.parentElement.getBoundingClientRect();
-  const rect = (id) => {
-    const e = document.getElementById(id);
+  const rect = (ids) => {
+    const e = [].concat(ids).map((id) => document.getElementById(id)).find(Boolean);
     if (!e) return null;
     const r = e.getBoundingClientRect();
     return { izq: r.left - caja.left, der: r.right - caja.left, arriba: r.top - caja.top, abajo: r.bottom - caja.top, medio: r.top + r.height / 2 - caja.top, centro: r.left + r.width / 2 - caja.left };
   };
-  const bajar = (de, a) => {
+  const camino = (tipo, de, a) => {
     const p = rect(de);
     const q = rect(a);
     if (!p || !q) return null;
-    return `M${p.centro} ${p.abajo + 3} L${p.centro} ${q.arriba - 5}`;
-  };
-  // Sale a la derecha a su misma altura y dobla recién en el pasillo antes de la columna de destino
-  const cruzar = (de, a) => {
-    const p = rect(de);
-    const q = rect(a);
-    if (!p || !q) return null;
+    if (tipo === "bajar") return `M${p.centro} ${p.abajo + 3} L${p.centro} ${q.arriba - 5}`;
     const x1 = p.der + 3;
     const y1 = p.medio;
     const x2 = q.izq - 5;
@@ -1558,24 +1617,16 @@ function dibujarFlechasSeg() {
     const recto = Math.max(x1, xm - 18);
     return `M${x1} ${y1} L${recto} ${y1} C${xm} ${y1} ${xm} ${y2} ${x2} ${y2}`;
   };
-  const pag0 = document.getElementById("dg_pag0") ? "dg_pag0" : "dg_pagfila";
-  const tramos = [
-    [bajar("dg_bs", "dg_h1"), "s"],
-    [cruzar("dg_segfila", pag0), "n"],
-    [bajar("dg_bp", "dg_h2"), "p"],
-    [cruzar("dg_pagfila", "dg_ym"), "m"],
-    [bajar("dg_bo", "dg_h3"), "d"],
-    [cruzar("dg_yr", "dg_memfila"), "n"],
-  ];
   let html = `<defs>${["s", "p", "d", "m", "n"].map((c) => `<marker id="punta-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="punta-${c}"/></marker>`).join("")}</defs>`;
-  tramos.forEach(([d, color]) => {
-    html += d ? `<path class="flecha flecha-${color}" d="${d}" marker-end="url(#punta-${color})"/>` : '<path class="flecha" d="M0 0"/>';
+  tramosTb.forEach(([tipo, de, a, color, momento]) => {
+    const d = camino(tipo, de, a);
+    if (d) html += `<path class="flecha flecha-${color}" data-momento="${momento}" d="${d}" marker-end="url(#punta-${color})"/>`;
   });
   svg.setAttribute("width", caja.width);
   svg.setAttribute("height", caja.height);
   svg.innerHTML = html;
 }
-window.addEventListener("resize", () => { if (tb && tb.modo === "segmentada") dibujarFlechasSeg(); });
+window.addEventListener("resize", () => { if (tb) dibujarFlechasTb(); });
 
 function explicacionSeg(d) {
   const f = tb.formato;
@@ -1599,9 +1650,22 @@ function explicacionSeg(d) {
 
 function dibujarCalculosTb() {
   const panel = $("tb_calculos");
+  const c = tb.calculos;
+  if (tb.modo === "paginacion") {
+    const n = c.bits_direccion;
+    const p = c.bits_pagina;
+    const o = c.bits_offset;
+    $("tb_calculosCuerpo").innerHTML = `
+      <div><h3>Bits de la dirección</h3><p>${n} bits = <span class="bits-p">${p} de página</span> + <span class="bits-d">${o} de desplazamiento</span></p>
+        <p class="nota">el desplazamiento son log<sub>2</sub>(${c.tamanio_pagina.toLocaleString("es-AR")}) = ${o} bits; el resto, página</p></div>
+      <div><h3>a) Páginas de un programa</h3><p>mínimo <b>${c.min_paginas}</b> (tiene al menos una instrucción) · máximo ${potencia(p)} = <b>${c.max_paginas.toLocaleString("es-AR")}</b></p></div>
+      <div><h3>b) Tamaño de página</h3><p>${potencia(o)} = ${enAmbas(c.tamanio_pagina)}</p></div>
+      <div><h3>c) Tamaño máximo de un programa</h3><p>${potencia(n)} = ${enAmbas(c.tamanio_max_programa)}</p></div>`;
+    panel.hidden = false;
+    return;
+  }
   if (tb.modo !== "segmentada") { panel.hidden = true; return; }
   const f = tb.formato;
-  const c = tb.calculos;
   const s = f.bits_segmento;
   const p = f.bits_pagina;
   const o = f.bits_offset;
@@ -1615,55 +1679,9 @@ function dibujarCalculosTb() {
 }
 
 function dibujarEscenarioTb() {
-  const d = tb.direcciones[tbActual];
-  if (tb.modo === "segmentada") return dibujarDiagramaSeg();
-  $("tb_flechas").innerHTML = "";
-  document.querySelector("#vistaTb .simulacion").classList.remove("ancha");
-  $("tb_etapas").className = "etapas tb";
-  const etapas = [];
-  if (tb.modo === "paginacion") {
-    $("tb_tipo").textContent = "Dirección lógica";
-    $("tb_logica").textContent = `${d.logica}  (${hx(d.logica)})`;
-    $("tb_binario").innerHTML = binarioPagDesp(d.pagina, d.desplazamiento);
-    $("tb_partes").innerHTML = `<span class="bits-p">página ${d.pagina}</span> y <span class="bits-d">desplazamiento ${d.desplazamiento}</span>: ${d.logica} / ${tb.tamanio_pagina} = ${d.pagina}, resto ${d.desplazamiento}`;
-    const presente = d.error === null;
-    etapas.push(etapaHtml("1. Tabla de páginas", [presente, presente ? `marco ${d.marco}` : "no está"], tablaPaginasHtml(tb.paginas, d.pagina, presente), true));
-    etapas.push(etapaHtml("2. Dirección física", null, presente ? fisicaYuxtapuestaHtml(d) : "", presente));
-  } else {
-    $("tb_tipo").textContent = "Dirección lógica (segmento, desplazamiento)";
-    $("tb_logica").textContent = logicaTexto(d);
-    $("tb_binario").innerHTML = "";
-    $("tb_partes").textContent = `segmento ${d.segmento}, desplazamiento ${d.desplazamiento}: ya viene partida`;
-    const existe = d.error !== "SEGMENTO_INEXISTENTE";
-    const filas = tb.segmentos.map((s, n) => {
-      const clase = n === d.segmento ? "usada" : "";
-      const resto = tb.modo === "segmentacion" ? `<td class="${clase}">${s.base}</td><td class="${clase}">${s.limite}</td>`
-        : `<td class="${clase}">${s.limite}</td><td class="${clase}">${s.paginas.length}</td>`;
-      return `<tr><th>${n}</th>${resto}</tr>`;
-    }).join("") + (existe ? "" : `<tr><th>${d.segmento}</th><td class="mal" colspan="2">no existe</td></tr>`);
-    const cab = tb.modo === "segmentacion" ? "<th>Base</th><th>Límite</th>" : "<th>Límite</th><th>Págs.</th>";
-    etapas.push(etapaHtml("1. Tabla de segmentos", [existe, existe ? "está" : "no existe"],
-      `<div class="tabla-larga"><table><tr><th>Seg.</th>${cab}</tr>${filas}</table></div>`, true));
-    const dentro = existe && d.error !== "FUERA_DE_LIMITE";
-    etapas.push(etapaHtml("2. Límite", [dentro, dentro ? "dentro" : "se pasa"],
-      existe ? `<span class="compara ${dentro ? "si" : "no"} num">${d.desplazamiento} ${dentro ? "<" : "≥"} ${d.limite}</span>
-               <span class="nota">${dentro ? "el desplazamiento cae dentro del segmento" : "error de direccionamiento (trap)"}</span>` : "", existe));
-    if (tb.modo === "segmentacion") {
-      etapas.push(etapaHtml("3. Base + desplazamiento", null, dentro ? `<span class="valor-grande num">${d.fisica}</span>
-        <code class="cuenta">  ${String(d.base).padStart(String(d.fisica).length)}  base
-+ ${String(d.desplazamiento).padStart(String(d.fisica).length)}  desplazamiento
-= ${d.fisica}</code>` : "", dentro));
-    } else {
-      const partida = dentro;
-      etapas.push(etapaHtml("3. Partir el desplazamiento", null, partida ? `<span class="binario" style="font-size:.95rem">${binarioPagDesp(d.pagina, d.desplazamiento)}</span>
-        <span class="nota">${d.logica[1]} / ${tb.tamanio_pagina} = <span class="bits-p">página ${d.pagina}</span>, resto <span class="bits-d">${d.desplazamiento}</span></span>` : "", partida));
-      const presente = d.error === null;
-      etapas.push(etapaHtml(`4. Páginas del segmento ${d.segmento}`, [presente, presente ? `marco ${d.marco}` : "no está"],
-        partida ? tablaPaginasHtml(tb.segmentos[d.segmento].paginas, d.pagina, presente) : "", partida));
-      etapas.push(etapaHtml("5. Dirección física", null, presente ? fisicaYuxtapuestaHtml(d) : "", presente));
-    }
-  }
-  $("tb_etapas").innerHTML = etapas.join("");
+  if (tb.modo === "segmentada") dibujarDiagramaSeg();
+  else if (tb.modo === "paginacion") dibujarDiagramaPag();
+  else dibujarDiagramaSegSola();
 }
 
 function dibujarExplicacionTb() {
@@ -1745,7 +1763,7 @@ function dibujarTablaTb() {
       <td>${d.entrada_segmento}</td><td>${v(d.entrada_pagina)}</td><td>${v(d.marco)}</td><td>${v(d.fisica)}</td><td>${resultado(d)}</td>`;
   } else if (tb.modo === "paginacion") {
     cab = "<th>#</th><th>Lógica</th><th>Binario</th><th>Página</th><th>Desp.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
-    fila = (d) => `<td>${d.logica} <small class="nota">${hx(d.logica)}</small></td><td class="mono">${binarioPagDesp(d.pagina, d.desplazamiento)}</td>
+    fila = (d) => `<td>${d.logica} <small class="nota">${hx(d.logica)}</small></td><td class="mono"><span class="bits-p">${binN(d.pagina, tb.calculos.bits_pagina)}</span><span class="bits-d">${binN(d.desplazamiento, tb.bits_desplazamiento)}</span></td>
       <td>${d.pagina}</td><td>${d.desplazamiento}</td><td>${v(d.marco)}</td><td>${d.fisica === null ? "–" : `${d.fisica} <small class="nota">${hx(d.fisica)}</small>`}</td><td>${resultado(d)}</td>`;
   } else if (tb.modo === "segmentacion") {
     cab = "<th>#</th><th>Lógica</th><th>Base</th><th>Límite</th><th>¿d &lt; límite?</th><th>Física</th><th>Resultado</th>";
@@ -1777,39 +1795,23 @@ function irATb(j, { animar = true } = {}) {
   if (animar && adelante && !sinMovimiento()) animacionTb = animarDireccionTb();
 }
 
-// Una dirección: se encienden en orden la dirección y las etapas a las que llega, con su renglón;
-// la etapa donde se corta (si se corta) late en rojo.
+// Los tres casos se animan igual (VM-37)
 function animarDireccionTb() {
-  if (tb.modo === "segmentada") return animarDiagramaSeg();
-  const etapas = [$("tb_dirZona"), ...document.querySelectorAll("#tb_etapas .etapa:not(.no-llega)")];
-  const renglones = [...document.querySelectorAll("#tb_detalle p")];
-  const d = 230;
-  const tl = createTimeline({ defaults: { ease: "outCubic", duration: 300 } });
-  etapas.forEach((e, k) => tl.add(e, { opacity: { from: 0.2, to: 1 }, translateY: { from: 6, to: 0 } }, k * d));
-  document.querySelectorAll("#tb_etapas .etapa:not(.no-llega)").forEach((e, k) => {
-    const ins = e.querySelector(".insignia");
-    if (ins) tl.add(ins, { scale: [{ from: 0.6, to: 1.15, duration: 170 }, { to: 1, duration: 130 }] }, (k + 1) * d + 110);
-    const fila = e.querySelector("td.usada, td.mal");
-    if (fila) tl.add(fila, { scale: [{ from: 1, to: 1.12, duration: 150 }, { to: 1, duration: 150 }] }, (k + 1) * d + 80);
-  });
-  renglones.forEach((r, k) => tl.add(r, { opacity: { from: 0.2, to: 1 } }, Math.min(k, etapas.length - 1) * d));
-  return tl;
+  return animarDiagramaTb();
 }
 
 // Segmentada: las columnas alcanzadas se encienden de a una y cada flecha se dibuja al llegar a su columna
-function animarDiagramaSeg() {
+function animarDiagramaTb() {
   const d = 420;
   const tl = createTimeline({ defaults: { ease: "outCubic", duration: 380 } });
   tl.add($("tb_dirZona"), { opacity: { from: 0.25, to: 1 } }, 0);
   const cols = [...document.querySelectorAll("#tb_etapas .dcol:not(.no-llega)")];
   cols.forEach((c, k) => tl.add(c, { opacity: { from: 0.15, to: 1 }, translateY: { from: 8, to: 0 } }, (k + 1) * d));
-  const momentos = [1, 2, 2, 3, 3, 4];     // en qué columna aparece cada flecha
-  const flechas = [...document.querySelectorAll("#tb_flechas path.flecha")];
-  flechas.forEach((f, k) => {
+  [...document.querySelectorAll("#tb_flechas path.flecha")].forEach((f) => {
     const largo = f.getTotalLength();
     f.style.strokeDasharray = largo;
     f.style.strokeDashoffset = largo;
-    tl.add(f, { strokeDashoffset: { from: largo, to: 0 }, duration: 360 }, momentos[k] * d - 200);
+    tl.add(f, { strokeDashoffset: { from: largo, to: 0 }, duration: 360 }, Number(f.dataset.momento) * d - 200);
   });
   document.querySelectorAll("#tb_etapas .mcelda.usada, #tb_etapas .mcelda.mal").forEach((c) => {
     const k = cols.indexOf(c.closest(".dcol"));
@@ -1850,7 +1852,7 @@ function cargarEjemploTb(indice) {
   const x = ejemplo.datos;
   tbModo = x.modo;
   tbEstado[tbModo] = { ...tbEstado[tbModo], tamanio: String(x.tamanio_pagina || tbEstado[tbModo].tamanio), tabla: x.paginas || x.segmentos, direcciones: x.direcciones };
-  if (tbModo === "segmentada") ["bits_segmento", "bits_pagina", "bits_offset", "base_segmentos", "entrada_segmento", "entrada_pagina"].forEach((k) => { tbEstado.segmentada[k] = String(x[k]); });
+  Object.keys(CAMPOS_TB[tbModo]).forEach((k) => { if (x[k] !== undefined) tbEstado[tbModo][k] = String(x[k]); });
   ponerCamposTb();
   $("tb_conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}</strong><span>${escapar(ejemplo.conclusion)}</span>
     <button class="chico" id="cerrarEjemploTb" aria-label="Cerrar el ejemplo">✕</button></div>`;
@@ -1876,7 +1878,7 @@ function mostrarModo(cual) {
   });
   if (cual === "reemplazo") mostrarVista("Simulacion");
   else if (cual === "traduccion") { mostrarVistaT("TPaso"); if (!tr) traducir(); }
-  else { $("vistaTb").hidden = false; if (!tb) traducirTb(); else requestAnimationFrame(dibujarFlechasSeg); }
+  else { $("vistaTb").hidden = false; if (!tb) traducirTb(); else requestAnimationFrame(dibujarFlechasTb); }
   try { localStorage.setItem("vmsim-vista", cual); } catch (e) { /* sin almacenamiento */ }
 }
 
@@ -1907,7 +1909,7 @@ $("modoReemplazo").addEventListener("click", () => mostrarModo("reemplazo"));
 $("modoTraduccion").addEventListener("click", () => mostrarModo("traduccion"));
 $("modoTablas").addEventListener("click", () => mostrarModo("tablas"));
 alternar("editarTb", "editorTb", "Editar tablas", "Cerrar tablas");
-["tb_tablaTexto", "tb_direcciones", "tb_tamanio", ...Object.values(SEG_CAMPOS)].forEach((id) => $(id).addEventListener("input", () => { $("tb_conclusion").hidden = true; traducirTbPronto(); }));
+["tb_tablaTexto", "tb_direcciones", "tb_tamanio", ...IDS_CAMPOS_TB].forEach((id) => $(id).addEventListener("input", () => { $("tb_conclusion").hidden = true; traducirTbPronto(); }));
 $("tb_modo").addEventListener("change", (e) => cambiarModoTb(e.target.value));
 $("tb_paso").addEventListener("input", (e) => { detenerTb(); irATb(Number(e.target.value), { animar: false }); });
 $("tb_inicio").addEventListener("click", () => { detenerTb(); irATb(0); });

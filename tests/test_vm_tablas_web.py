@@ -37,6 +37,29 @@ def test_paginacion_traduce_cada_direccion_y_es_json():
     assert (r["validas"], r["invalidas"]) == (2, 1)
 
 
+def test_paginacion_calculos_con_los_bits_de_la_direccion():
+    r = traducir_tablas({**PAGINACION, "bits_direccion": 16})
+    assert r["calculos"] == {
+        "bits_direccion": 16, "bits_pagina": 6, "bits_offset": 10, "min_paginas": 1, "max_paginas": 64,
+        "tamanio_pagina": 1024, "tamanio_max_programa": 65536,
+    }
+
+
+def test_paginacion_sin_bits_de_direccion_usa_16():
+    assert traducir_tablas(PAGINACION)["calculos"]["bits_direccion"] == 16
+
+
+@pytest.mark.parametrize("cambio, fragmento", [
+    ({"bits_direccion": 10}, "bits de la dirección lógica"),          # no queda ningún bit de página
+    ({"bits_direccion": "x"}, "bits de la dirección lógica"),
+    ({"direcciones": "2100, 70000"}, "dirección 2"),                  # 70000 no entra en 16 bits
+    ({"paginas": ", ".join(["1"] * 65)}, "tabla de páginas"),          # con 6 bits de página hay 64
+])
+def test_paginacion_bits_invalidos(cambio, fragmento):
+    r = traducir_tablas({**PAGINACION, **cambio})
+    assert list(r) == ["error"] and fragmento in r["error"]
+
+
 # ---------- Segmentación ----------
 
 def test_segmentacion_lee_pares_y_la_tabla_por_renglon():
