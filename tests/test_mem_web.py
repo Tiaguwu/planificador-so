@@ -12,7 +12,8 @@ def test_simular_devuelve_todo_y_es_json():
     resultado = simular(DATOS)
 
     json.dumps(resultado)
-    assert set(resultado) == {"memoria", "trabajos", "eventos", "historial", "metricas"}
+    assert set(resultado) == {"memoria", "trabajos", "eventos", "historial", "metricas",
+                              "tipo", "particiones", "fragmentacion_interna", "fragmentacion_total"}
     assert resultado["metricas"]["retorno_tanda"] == 13
     assert resultado["metricas"]["fragmentacion"] == 340
 

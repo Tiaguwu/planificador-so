@@ -1,6 +1,9 @@
 from dataclasses import asdict
 
+import re
+
 from memsim.cargador import leer_trabajos
+from memsim.fijas import MotorFijo, TablaFija
 from memsim.ejemplos import EJEMPLOS
 from memsim.metricas import calcular_metricas
 from memsim.motor import Motor
@@ -10,42 +13,59 @@ from memsim.trabajo import Trabajo
 
 def simular(datos):
     try:
-        trabajos, memoria, estrategia, tiempos = _leer_datos(datos, con_estrategia=True)
+        tipo = _leer_tipo(datos)
+        trabajos, memoria, estrategia, tiempos, particiones = _leer_datos(datos, con_estrategia=True, tipo=tipo)
+        motor = _crear_motor(tipo, trabajos, estrategia, memoria, tiempos, particiones)
     except ValueError as error:
         return {"error": str(error)}
 
-    motor = Motor(trabajos, crear_estrategia(estrategia), memoria, **tiempos)
     eventos = motor.ejecutar()
     metricas = calcular_metricas(eventos, trabajos, motor.fragmentacion)
+    interna = getattr(motor, "fragmentacion_interna", 0)
 
     return {
+        "tipo": tipo,
         "memoria": memoria,
+        "particiones": _tabla_a_lista(TablaFija(particiones).particiones) if tipo == "fija" else None,
         "trabajos": [_trabajo_a_dict(t) for t in trabajos],
         "eventos": [_evento_a_dict(e) for e in eventos],
         "historial": [_registro_a_dict(r, trabajos) for r in motor.historial],
         "metricas": asdict(metricas),
+        "fragmentacion_interna": interna,
+        "fragmentacion_total": metricas.fragmentacion + interna,
     }
 
 
 def comparar(datos):
     try:
-        trabajos, memoria, _, tiempos = _leer_datos(datos, con_estrategia=False)
+        tipo = _leer_tipo(datos)
+        trabajos, memoria, _, tiempos, particiones = _leer_datos(datos, con_estrategia=False, tipo=tipo)
+        motores = {letra: _crear_motor(tipo, trabajos, letra, memoria, tiempos, particiones) for letra in ESTRATEGIAS}
     except ValueError as error:
         return {"error": str(error)}
 
     comparacion = []
     for letra, nombre in ESTRATEGIAS.items():
-        motor = Motor(trabajos, crear_estrategia(letra), memoria, **tiempos)
+        motor = motores[letra]
         eventos = motor.ejecutar()
         m = calcular_metricas(eventos, trabajos, motor.fragmentacion)
+        interna = getattr(motor, "fragmentacion_interna", 0)
         comparacion.append({
             "estrategia": letra,
             "nombre": nombre,
             "retorno_tanda": m.retorno_tanda,
             "retorno_medio": m.retorno_medio,
             "fragmentacion": m.fragmentacion,
+            "fragmentacion_interna": interna,
+            "fragmentacion_total": m.fragmentacion + interna,
         })
     return {"comparacion": comparacion}
+
+
+def _crear_motor(tipo, trabajos, estrategia, memoria, tiempos, particiones):
+    if tipo == "fija":
+        return MotorFijo(trabajos, crear_estrategia(estrategia), particiones, **tiempos)
+    return Motor(trabajos, crear_estrategia(estrategia), memoria, **tiempos)
 
 
 def ejemplos():
@@ -63,19 +83,47 @@ def texto_a_lista(datos):
 
 # ---------- Lectura de datos ----------
 
-def _leer_datos(datos, con_estrategia):
+def _leer_tipo(datos):
+    tipo = datos.get("tipo", "dinamica") or "dinamica"
+    if tipo not in ("dinamica", "fija"):
+        raise ValueError("tipo debe ser 'dinamica' o 'fija'")
+    return tipo
+
+
+def _leer_datos(datos, con_estrategia, tipo="dinamica"):
     estrategia = None
     if con_estrategia:
         estrategia = datos.get("estrategia")
         if estrategia not in ESTRATEGIAS:
             raise ValueError("estrategia debe ser una de: " + ", ".join(ESTRATEGIAS))
     tiempos = {campo: _leer_entero(datos, campo, 0) for campo in ("seleccion", "carga", "liberacion")}
-    memoria = _leer_entero(datos, "memoria", 1)
     trabajos = _leer_trabajos(datos)
+    if tipo == "fija":
+        particiones = _leer_particiones(datos.get("particiones", ""))
+        tabla = TablaFija(particiones)
+        mas_grande = max(trabajos, key=lambda t: t.memoria)
+        if mas_grande.memoria > tabla.mas_grande:
+            raise ValueError(f"trabajos: el trabajo {mas_grande.nombre} pide {mas_grande.memoria} y la partición más grande es de {tabla.mas_grande}")
+        return trabajos, tabla.fin, estrategia, tiempos, particiones
+    memoria = _leer_entero(datos, "memoria", 1)
     mas_grande = max(trabajos, key=lambda t: t.memoria)
     if mas_grande.memoria > memoria:
         raise ValueError(f"memoria: el trabajo {mas_grande.nombre} pide {mas_grande.memoria} y la memoria es de {memoria}")
-    return trabajos, memoria, estrategia, tiempos
+    return trabajos, memoria, estrategia, tiempos, None
+
+
+def _leer_particiones(texto):
+    """ME-30: una partición por renglón, 'tamaño' o 'tamaño, dirección de comienzo'."""
+    renglones = [r.strip() for r in re.split(r"[\n;]", str(texto)) if r.strip()]
+    if not renglones:
+        raise ValueError("particiones: escribí una partición por renglón (tamaño, dirección de comienzo)")
+    particiones = []
+    for numero, renglon in enumerate(renglones, start=1):
+        partes = [p for p in re.split(r"[,\s]+", renglon) if p]
+        if len(partes) not in (1, 2) or not all(p.isdigit() for p in partes):
+            raise ValueError(f"partición {numero}: escribí el tamaño y, si querés, la dirección de comienzo (ej.: 30, 40)")
+        particiones.append((int(partes[0]), int(partes[1]) if len(partes) == 2 else None))
+    return particiones
 
 
 def _leer_trabajos(datos):

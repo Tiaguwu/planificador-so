@@ -174,6 +174,8 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .bloque b { font-size: 1.15rem; }
 .bloque small { font-size: .75rem; opacity: .92; white-space: nowrap; }
 .bloque.libre { background: var(--libre); color: var(--suave); }
+.bloque.fuera { background: repeating-linear-gradient(135deg, var(--hundido) 0 6px, var(--superficie) 6px 12px); color: var(--suave); }
+#mapa rect.interna { fill: var(--superficie); opacity: .62; }
 .bloque.fase { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.32) 0 4px, transparent 4px 10px); }
 .bloque.elegido { box-shadow: inset 0 0 0 3px var(--tinta); }
 .escala { position: relative; height: 18px; font-size: .75rem; color: var(--suave); margin: 0 2px; }
@@ -235,11 +237,14 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
 <header>
   <div class="barra-superior">
     <a class="volver" href="../" title="Volver a todos los simuladores"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.5"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.5"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.5"/></svg>Simuladores</a>
-    <h1>Particiones dinámicas</h1>
+    <h1 id="tituloPagina">Particiones dinámicas</h1>
   </div>
   <div class="resumen">
     <div class="controles">
     <select id="ejemplo" aria-label="Ejemplos"><option value="">Ejemplos…</option></select>
+    <label class="politica">Particiones
+      <select id="tipo"><option value="dinamica">dinámicas</option><option value="fija">fijas</option></select>
+    </label>
     <label class="politica">Estrategia
       <select id="estrategia">
         <option value="a">First-fit</option>
@@ -279,7 +284,11 @@ C,2,4,30</textarea>
     </div>
     <div class="tiempos">
       <h2>Memoria y tiempos del SO</h2>
-      <label>Memoria <input id="memoria" type="number" min="1" value="100"><small>Tamaño de la memoria para los trabajos</small></label>
+      <label id="campoMemoria">Memoria <input id="memoria" type="number" min="1" value="100"><small>Tamaño de la memoria para los trabajos</small></label>
+      <label id="campoParticiones" hidden>Particiones <textarea id="particiones" spellcheck="false" rows="4">30, 40
+40, 70
+60, 110
+30, 170</textarea><small>Una por renglón: tamaño y dirección de comienzo (si falta, va seguida de la anterior). Las de ejemplo son las del ejercicio 7 del TP 4, en K.</small></label>
       <label>Selección <input id="seleccion" type="number" min="0" value="0"><small>Tiempo para elegir una partición</small></label>
       <label>Carga <input id="carga" type="number" min="0" value="0"><small>Tiempo para cargar el trabajo en la partición</small></label>
       <label>Liberación <input id="liberacion" type="number" min="0" value="0"><small>Tiempo para liberar la partición</small></label>
@@ -388,8 +397,12 @@ const rango = (p) => `${p.inicio}–${p.inicio + p.tamanio}`;
 
 // ---------- Datos ----------
 
+const esFija = () => resultado && resultado.tipo === "fija";
+
 function leerFormulario() {
   return {
+    tipo: $("tipo").value,
+    particiones: $("particiones").value,
     trabajos: modo === "editor" ? trabajosEditor : $("texto").value,
     estrategia: $("estrategia").value,
     memoria: Number($("memoria").value),
@@ -430,7 +443,7 @@ function agregarInstanteFinal() {
     estados: resultado.trabajos.map(() => "TERMINADO"),
     restantes: resultado.trabajos.map(() => null),
     cola: [],
-    tabla: [{ id: 1, inicio: 0, tamanio: resultado.memoria, trabajo: null }],
+    tabla: resultado.tipo === "fija" ? resultado.particiones : [{ id: 1, inicio: 0, tamanio: resultado.memoria, trabajo: null }],
   });
 }
 
@@ -441,7 +454,9 @@ function dibujarResumen() {
   $("resumenTrabajos").innerHTML = resultado.trabajos.map((j, i) =>
     `<span class="ficha-dato"><span class="punto" style="background:${color(i)}"></span>${escapar(j.nombre)} llega en ${j.arribo}, dura ${j.duracion}, pide ${j.memoria}</span>`).join("");
   const { seleccion, carga, liberacion } = datosUsados;
-  $("resumenMemoria").textContent = `Memoria de ${resultado.memoria}. ` + (seleccion + carga + liberacion === 0
+  $("resumenMemoria").textContent = (esFija()
+    ? `${resultado.particiones.length} particiones fijas: ${resultado.particiones.map((p) => p.tamanio).join(", ")}. `
+    : `Memoria de ${resultado.memoria}. `) + (seleccion + carga + liberacion === 0
     ? "Sin tiempos del SO."
     : `Tiempos del SO: selección ${seleccion}, carga ${carga}, liberación ${liberacion}.`);
 }
@@ -521,6 +536,8 @@ function cargarEjemplo(indice) {
   const d = ejemplo.datos;
   trabajosEditor = d.trabajos.map((j) => ({ ...j }));
   ["memoria", "estrategia", "seleccion", "carga", "liberacion"].forEach((c) => { $(c).value = d[c]; });
+  $("tipo").value = d.tipo || "dinamica";
+  actualizarTipo();
   dibujarEditor();
   cambiarModo("editor");
   $("conclusion").hidden = false;
@@ -560,7 +577,16 @@ function dibujarEscenario(animar) {
   const total = resultado.memoria;
   const elegida = seleccionEn(t);
   $("tamanio").textContent = total;
-  $("barra").innerHTML = r.tabla.map((p) => {
+  // En particiones fijas puede haber memoria que no es de ninguna partición (por ejemplo, la del SO)
+  let html = "";
+  let fin = 0;
+  [...r.tabla].sort((a, b) => a.inicio - b.inicio).forEach((p) => {
+    if (p.inicio > fin) html += `<div class="bloque fuera" style="width:${100 * (p.inicio - fin) / total}%" title="${fin}–${p.inicio}: no es de ninguna partición (por ejemplo, el SO)"><small>${100 * (p.inicio - fin) / total < 8 ? "" : "fuera"}</small></div>`;
+    html += bloqueDe(p);
+    fin = p.inicio + p.tamanio;
+  });
+  $("barra").innerHTML = html;
+  function bloqueDe(p) {
     const ancho = 100 * p.tamanio / total;
     const angosto = ancho < 14;
     if (p.trabajo === null) {
@@ -571,11 +597,16 @@ function dibujarEscenario(animar) {
     const fase = FASES[r.estados[i]];
     const detalle = fase || (r.restantes[i] !== null ? queda(r.restantes[i]) : "");
     const marca = elegida && elegida.trabajo === p.trabajo ? " elegido" : "";
-    return `<div class="bloque${fase ? " fase" : ""}${marca}" data-bloque="${escapar(p.trabajo)}" style="width:${ancho}%;background-color:${color(i)}"
-      title="${escapar(p.trabajo)}: ${rango(p)} (${p.tamanio}), partición ${p.id}">
-      ${ancho < 6 ? "" : `<b>${escapar(p.trabajo)}</b><small class="num">${p.tamanio}</small>`}${angosto ? "" : `<small>${detalle}</small>`}</div>`;
-  }).join("");
-  const bordes = [...new Set([0, ...r.tabla.map((p) => p.inicio + p.tamanio)])];
+    const usa = resultado.trabajos[i].memoria;
+    const sobra = esFija() ? p.tamanio - usa : 0;
+    const relleno = sobra > 0
+      ? `background:linear-gradient(90deg, ${color(i)} ${100 * usa / p.tamanio}%, color-mix(in srgb, ${color(i)} 28%, var(--superficie)) ${100 * usa / p.tamanio}%)`
+      : `background-color:${color(i)}`;
+    return `<div class="bloque${fase ? " fase" : ""}${marca}" data-bloque="${escapar(p.trabajo)}" style="width:${ancho}%;${relleno}"
+      title="${escapar(p.trabajo)}: ${rango(p)} (${p.tamanio}), partición ${p.id}${sobra > 0 ? `; usa ${usa} y sobran ${sobra} (fragmentación interna)` : ""}">
+      ${ancho < 6 ? "" : `<b>${escapar(p.trabajo)}</b><small class="num">${esFija() ? `${usa} de ${p.tamanio}` : p.tamanio}</small>`}${angosto ? "" : `<small>${detalle}</small>`}</div>`;
+  }
+  const bordes = [...new Set([0, ...r.tabla.flatMap((p) => [p.inicio, p.inicio + p.tamanio])])];
   $("escala").innerHTML = bordes.map((d) => `<span style="left:${100 * d / total}%">${d}</span>`).join("");
 
   // Cola de espera, SO, por llegar y terminados
@@ -622,7 +653,9 @@ const FRASES = {
   SELECCION: (e) => `${e.trabajo} recibe la partición ${e.particion}, en ${rango(e.tabla.find((p) => p.id === e.particion))}.`,
   CARGA: (e) => `${e.trabajo} queda cargado y empieza a ejecutar.`,
   FIN_TRABAJO: (e) => `${e.trabajo} termina.`,
-  LIBERACION: (e) => `Se libera la memoria de ${e.trabajo}; si tiene huecos al lado, se unen.`,
+  LIBERACION: (e) => esFija()
+    ? `Se libera la partición de ${e.trabajo}: queda libre con su tamaño (las particiones fijas no se unen).`
+    : `Se libera la memoria de ${e.trabajo}; si tiene huecos al lado, se unen.`,
 };
 
 function porQueParticion(e) {
@@ -647,8 +680,11 @@ function porQueParticion(e) {
     }
   }
   const sobra = elegida.tamanio - pide;
-  return `<div class="porque"><strong>¿Por qué ese hueco?</strong>${escapar(regla)} ${escapar(e.trabajo)} pide ${pide}. Huecos libres:
-    <ul class="huecos num">${lista}</ul>${sobra ? `<span>Sobran ${sobra}: quedan como un hueco nuevo.</span>` : "<span>Entra justo: no sobra nada.</span>"}</div>`;
+  const queSobra = esFija()
+    ? `<span>Sobran ${sobra}: quedan adentro de la partición sin usar (fragmentación interna); la partición no se parte.</span>`
+    : `<span>Sobran ${sobra}: quedan como un hueco nuevo.</span>`;
+  return `<div class="porque"><strong>${esFija() ? "¿Por qué esa partición?" : "¿Por qué ese hueco?"}</strong>${escapar(esFija() ? regla.replace("el primer hueco", "la primera partición libre").replace("el hueco más chico", "la partición libre más chica").replace("el hueco más grande", "la partición libre más grande").replace("los grandes", "las grandes").replace(/hueco/g, "partición") : regla)} ${escapar(e.trabajo)} pide ${pide}. ${esFija() ? "Particiones libres" : "Huecos libres"}:
+    <ul class="huecos num">${lista}</ul>${sobra ? queSobra : "<span>Entra justo: no sobra nada.</span>"}</div>`;
 }
 
 function porQueEspera(r) {
@@ -659,13 +695,16 @@ function porQueEspera(r) {
   const suma = libres.reduce((s, p) => s + p.tamanio, 0);
   let texto;
   if (mayor >= pide) {
+    const donde = esFija() ? "una partición libre" : "un hueco";
     texto = r.tarea
-      ? `${primero} entra en un hueco, pero el SO está ocupado: hace una tarea por vez.`
-      : `${primero} entra en un hueco, pero el SO asigna una partición por instante y en este ya asignó una: le toca en el siguiente.`;
+      ? `${primero} entra en ${donde}, pero el SO está ocupado: hace una tarea por vez.`
+      : `${primero} entra en ${donde}, pero el SO asigna una partición por instante y en este ya asignó una: le toca en el siguiente.`;
   } else if (suma === 0) {
     texto = `${primero} pide ${pide} y la memoria está llena: espera a que termine alguien.`;
   } else if (suma >= pide) {
-    texto = `${primero} pide ${pide} y el hueco más grande es de ${mayor}. Hay ${suma} libres en total, pero no están juntos: es fragmentación externa.`;
+    texto = esFija()
+      ? `${primero} pide ${pide} y la partición libre más grande es de ${mayor}. Hay ${suma} libres en total, pero repartidos en particiones donde no entra: es fragmentación externa.`
+      : `${primero} pide ${pide} y el hueco más grande es de ${mayor}. Hay ${suma} libres en total, pero no están juntos: es fragmentación externa.`;
   } else {
     texto = `${primero} pide ${pide} y solo hay ${suma} libres: espera a que termine alguien.`;
   }
@@ -731,6 +770,11 @@ function dibujarMapa() {
       const relleno = p.trabajo === null ? "var(--libre)" : colorDe(p.trabajo);
       const titulo = p.trabajo === null ? `libre ${rango(p)}` : `${p.trabajo} en ${rango(p)}`;
       svg += `<rect x="${x}" y="${y(p.inicio)}" width="${ANCHO}" height="${alto}" fill="${relleno}" stroke="var(--superficie)" stroke-width="1"><title>Instante ${r.tick}: ${escapar(titulo)}</title></rect>`;
+      if (p.trabajo !== null && esFija()) {
+        // lo que el trabajo no usa de su partición: fragmentación interna, más claro
+        const usa = resultado.trabajos[indiceDe(p.trabajo)].memoria;
+        if (usa < p.tamanio) svg += `<rect class="interna" x="${x}" y="${y(p.inicio + usa)}" width="${ANCHO}" height="${y(p.inicio + p.tamanio) - y(p.inicio + usa)}" pointer-events="none"></rect>`;
+      }
       if (p.trabajo !== null) {
         if (FASES[r.estados[indiceDe(p.trabajo)]]) svg += `<rect class="fase" x="${x}" y="${y(p.inicio)}" width="${ANCHO}" height="${alto}" pointer-events="none"></rect>`;
         const anterior = r.tick > 0 && intervalos[r.tick - 1].tabla.some((q) => q.trabajo === p.trabajo);
@@ -752,6 +796,7 @@ function dibujarMapa() {
   $("leyenda").innerHTML =
     `<span><i style="background:${color(0)}"></i>un color por trabajo</span>` +
     '<span><i style="background:var(--libre)"></i>libre</span>' +
+    (esFija() ? `<span><i style="background:color-mix(in srgb, ${color(0)} 28%, var(--superficie))"></i>asignada y sin usar (fragmentación interna)</span>` : "") +
     `<span><i style="background:${color(0)};background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.45) 0 3px,transparent 3px 6px)"></i>el SO lo está cargando o liberando</span>` +
     "<span>El tiempo avanza hacia la derecha; las direcciones, hacia abajo.</span>";
 }
@@ -885,8 +930,12 @@ function dibujarResultados() {
   $("tanda").innerHTML = `
     <div><b class="num">${m.retorno_medio.toFixed(2)}</b><span>tiempo medio de retorno (TMRt)</span></div>
     <div><b class="num">${m.retorno_tanda}</b><span>retorno de la tanda (TRt)</span></div>
-    <div><b class="num">${m.fragmentacion}</b><span>índice de fragmentación externa</span></div>`;
-  $("notaFragmentacion").textContent = "El índice suma la memoria libre de cada instante, desde que entra el primer trabajo hasta que entra el último. Mide cuánta memoria quedó sin usar mientras todavía faltaba cargar trabajos.";
+    <div><b class="num">${m.fragmentacion}</b><span>índice de fragmentación externa</span></div>` + (esFija() ? `
+    <div><b class="num">${resultado.fragmentacion_interna}</b><span>índice de fragmentación interna</span></div>
+    <div><b class="num">${resultado.fragmentacion_total}</b><span>índice de fragmentación (interna + externa)</span></div>` : "");
+  $("notaFragmentacion").textContent = esFija()
+    ? "La externa suma la memoria de las particiones libres en cada instante, desde que entra el primer trabajo hasta que entra el último. La interna suma lo que cada trabajo no usa de su partición, en cada instante que la ocupa, hasta que la libera."
+    : "El índice suma la memoria libre de cada instante, desde que entra el primer trabajo hasta que entra el último. Mide cuánta memoria quedó sin usar mientras todavía faltaba cargar trabajos.";
   $("porTrabajo").innerHTML = m.trabajos.map((mt, i) => {
     const j = resultado.trabajos[i];
     const tick = (tipo) => resultado.eventos.find((e) => e.tipo === tipo && e.trabajo === j.nombre).tick;
@@ -906,12 +955,13 @@ function dibujarResultados() {
 
 function dibujarComparacion(comparacion) {
   const maximo = Math.max(...comparacion.map((c) => c.retorno_medio)) || 1;
-  const mejor = [...comparacion].sort((a, b) => a.retorno_medio - b.retorno_medio || a.fragmentacion - b.fragmentacion)[0];
+  const fragDe = (c) => (esFija() ? c.fragmentacion_total : c.fragmentacion);
+  const mejor = [...comparacion].sort((a, b) => a.retorno_medio - b.retorno_medio || fragDe(a) - fragDe(b))[0];
   $("comparacion").innerHTML = comparacion.map((c) => `
     <div class="fila-comp ${c.estrategia === datosUsados.estrategia ? "elegida" : ""}" data-estrategia="${c.estrategia}" role="button" tabindex="0">
       <span>${escapar(c.nombre)}</span>
       <span class="pista"><i style="width:${100 * c.retorno_medio / maximo}%"></i></span>
-      <span class="valor num">${c.retorno_medio.toFixed(2)}${c === mejor ? '<span class="mejor">★ la mejor</span>' : ""}<br><small>fragmentación ${c.fragmentacion}</small></span>
+      <span class="valor num">${c.retorno_medio.toFixed(2)}${c === mejor ? '<span class="mejor">★ la mejor</span>' : ""}<br><small>${esFija() ? `fragmentación ${c.fragmentacion_total} (interna ${c.fragmentacion_interna} + externa ${c.fragmentacion})` : `fragmentación ${c.fragmentacion}`}</small></span>
     </div>`).join("");
   $("comparacion").querySelectorAll(".fila-comp").forEach((f) => {
     const elegir = () => { $("estrategia").value = f.dataset.estrategia; mostrarVista("Simulacion"); recalcular(); };
@@ -923,7 +973,16 @@ function dibujarComparacion(comparacion) {
 // ---------- Conexiones ----------
 
 dibujarEditor();
-["texto", "memoria", "seleccion", "carga", "liberacion"].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); recalcularPronto(); }));
+["texto", "memoria", "seleccion", "carga", "liberacion", "particiones"].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); recalcularPronto(); }));
+// ME-30: particiones dinámicas o fijas
+function actualizarTipo() {
+  const fija = $("tipo").value === "fija";
+  $("campoMemoria").hidden = fija;
+  $("campoParticiones").hidden = !fija;
+  $("tituloPagina").textContent = fija ? "Particiones fijas" : "Particiones dinámicas";
+  document.title = `${fija ? "Particiones fijas" : "Particiones dinámicas"} · Simuladores de SO`;
+}
+$("tipo").addEventListener("change", () => { actualizarTipo(); ocultarConclusion(); recalcular(); });
 $("estrategia").addEventListener("change", () => recalcular());
 $("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value), { animar: false }); });
 $("inicio").addEventListener("click", () => { detener(); irA(0, { animar: false }); });

@@ -258,6 +258,21 @@ table.accesos tr.ahora td:first-child { box-shadow: inset 3px 0 0 var(--acento);
 .si { color: var(--ok); font-weight: 700; }
 .no { color: var(--error); font-weight: 700; }
 .notas { color: var(--suave); font-size: .8rem; white-space: normal; }
+.victima-panel { padding: 18px 22px; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.2fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .victima-panel { grid-template-columns: 1fr; } }
+.victima-panel h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.v-error { color: var(--error); font-weight: 600; margin: 6px 0 0; min-height: 1.2em; }
+table.foto { border-collapse: collapse; width: 100%; font-size: .95rem; }
+table.foto th { font-weight: 600; color: var(--suave); text-align: center; padding: 6px 8px; border-bottom: 1px solid var(--linea); }
+table.foto td { text-align: center; padding: 7px 8px; border-bottom: 1px solid var(--linea); transition: background-color .15s; }
+table.foto tr.marcada td { background: color-mix(in srgb, var(--acento) 22%, transparent); font-weight: 700; }
+table.foto td.clase0 { color: var(--acento); font-weight: 700; }
+.victimas { margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.victimas .tarjeta { cursor: default; align-content: start; }
+.victimas .tarjeta:hover, .victimas .tarjeta:focus-within { outline: 2px solid var(--acento); outline-offset: -2px; }
+.victimas .sale { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.victimas .tarjeta p { margin: 0; font-size: .92rem; }
+.victimas ol { margin: 0; padding-left: 20px; font-size: .92rem; }
 .cuenta-tae { display: grid; gap: 14px; }
 .cuenta-tae div { display: grid; gap: 2px; }
 .cuenta-tae code { font: .92rem/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; background: var(--hundido); border-radius: 8px; padding: 8px 12px; }
@@ -511,6 +526,7 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
   <button role="tab" id="verSimulacion" aria-selected="true">Simulación</button>
   <button role="tab" id="verResultados" aria-selected="false">Resultados</button>
   <button role="tab" id="verComparar" aria-selected="false">Comparar algoritmos</button>
+  <button role="tab" id="verVictima" aria-selected="false">Elegir víctima</button>
 </nav>
 <nav class="vistas" role="tablist" id="navTraduccion" hidden>
   <button role="tab" id="verTPaso" aria-selected="true">Traducción paso a paso</button>
@@ -571,6 +587,26 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
   </div>
 
   <!-- ===== Traducción ===== -->
+  <!-- VM-42: elegir la víctima a partir de una foto de la tabla de páginas -->
+  <div id="vistaVictima" hidden>
+    <section class="panel victima-panel">
+      <div class="victima-datos">
+        <h2>La tabla en el momento del fallo</h2>
+        <p class="nota">Sin cadena de referencias: solo cómo está cada página cuando se produce el fallo, como en el ejercicio 2 del TP 5. Una página por renglón: <b>página, cargada, última referencia, R, M</b> (los tiempos, en pulsos de reloj).</p>
+        <textarea id="v_texto" spellcheck="false" rows="6" aria-label="Tabla de páginas">0, 126, 279, 0, 0
+1, 230, 260, 1, 0
+2, 120, 272, 1, 1
+3, 160, 280, 1, 1</textarea>
+        <p id="v_error" role="alert" class="v-error"></p>
+      </div>
+      <div class="victima-tabla">
+        <table class="foto num" id="v_tabla"></table>
+        <p class="nota">La clase NRU es R-M: 0-0 (ni usada ni escrita), 0-1, 1-0 y 1-1. Pasá el mouse por un algoritmo para marcar su víctima.</p>
+      </div>
+    </section>
+    <div class="tarjetas victimas" id="v_tarjetas"></div>
+  </div>
+
   <div id="vistaTPaso" hidden>
     <div class="simulacion">
       <section class="panel escenario camino" aria-label="El camino de la dirección">
@@ -977,11 +1013,46 @@ function reproducir() {
 }
 
 function mostrarVista(cual) {
-  ["Simulacion", "Resultados", "Comparar"].forEach((v) => {
+  ["Simulacion", "Resultados", "Comparar", "Victima"].forEach((v) => {
     $(`vista${v}`).hidden = v !== cual;
     $(`ver${v}`).setAttribute("aria-selected", String(v === cual));
   });
   if (cual !== "Simulacion") detener();
+  if (cual === "Victima" && !$("v_tabla").innerHTML) calcularVictima();
+}
+
+// ---------- VM-42: elegir víctima desde una foto ----------
+
+let temporizadorV = null;
+async function calcularVictima() {
+  const r = await pedir("api/victima", { texto: $("v_texto").value });
+  $("v_error").textContent = r.error || "";
+  if (r.error) return;
+  const CLASES = ["0-0", "0-1", "1-0", "1-1"];
+  $("v_tabla").innerHTML = `<thead><tr><th>Página</th><th>Cargada</th><th>Últ. ref.</th><th>R</th><th>M</th><th>Clase NRU</th></tr></thead><tbody>` +
+    r.paginas.map((p) => `<tr data-pagina="${escapar(p.pagina)}"><td><b>${escapar(p.pagina)}</b></td><td>${p.cargada}</td><td>${p.ultima_ref}</td><td>${p.r}</td><td>${p.m}</td>` +
+      `<td class="${p.clase === r.victimas.NRU.clase ? "clase0" : ""}">${p.clase} (${CLASES[p.clase]})</td></tr>`).join("") + "</tbody>";
+  const de = (pag) => r.paginas.find((p) => p.pagina === pag);
+  const v = r.victimas;
+  const nru = v.NRU;
+  const nruTexto = nru.empatadas.length === 1
+    ? `La clase más baja que hay es la ${nru.clase} (${CLASES[nru.clase]}) y solo la tiene la página ${nru.victima}.`
+    : `La clase más baja que hay es la ${nru.clase} (${CLASES[nru.clase]}) y la tienen las páginas ${nru.empatadas.slice(0, -1).join(", ")} y ${nru.empatadas[nru.empatadas.length - 1]}. Desempate: la más vieja, la que se cargó antes (la ${nru.victima}, en ${de(nru.victima).cargada}).`;
+  const fifo = de(v.FIFO.victima), lru = de(v.LRU.victima);
+  const pasos = v.SEGUNDA.recorrido.map(([pag, bit], i) => bit
+    ? `<li>Página ${escapar(pag)}: R = 1, se le borra y pasa al final de la cola.</li>`
+    : `<li>Página ${escapar(pag)}: R = 0, <b>sale</b>.</li>`).join("");
+  const tarjeta = (pag, nombre, cuerpo) => `<article class="panel tarjeta" tabindex="0" data-victima="${escapar(pag)}"><h3>${nombre}</h3><span class="sale">Sale la página ${escapar(pag)}</span>${cuerpo}</article>`;
+  $("v_tarjetas").innerHTML =
+    tarjeta(nru.victima, "NRU", `<p>Busca una página de la clase más baja: primero las 0-0 (ni usadas ni escritas), después 0-1, 1-0 y 1-1. ${escapar(nruTexto)}</p>`) +
+    tarjeta(v.FIFO.victima, "FIFO", `<p>Sale la que se cargó primero: la página ${escapar(fifo.pagina)}, cargada en ${fifo.cargada}. No mira los bits ni el último uso.</p>`) +
+    tarjeta(v.LRU.victima, "LRU", `<p>Sale la usada hace más tiempo: la página ${escapar(lru.pagina)}, referenciada por última vez en ${lru.ultima_ref}.</p>`) +
+    tarjeta(v.SEGUNDA.victima, "Segunda oportunidad", `<p>Recorre en orden de carga (como FIFO), pero salta las que tienen R = 1:</p><ol>${pasos}</ol>`);
+  const marcar = (pag) => $("v_tabla").querySelectorAll("tr[data-pagina]").forEach((f) => f.classList.toggle("marcada", f.dataset.pagina === pag));
+  $("v_tarjetas").querySelectorAll(".tarjeta").forEach((t) => {
+    ["mouseenter", "focus"].forEach((ev) => t.addEventListener(ev, () => marcar(t.dataset.victima)));
+    ["mouseleave", "blur"].forEach((ev) => t.addEventListener(ev, () => marcar(null)));
+  });
 }
 
 // ---------- Resultados y comparación ----------
@@ -1923,7 +1994,7 @@ function cargarEjemploTb(indice) {
 // ===================== Modo y conexiones =====================
 
 function mostrarModo(cual) {
-  const modos = { reemplazo: { cab: "cabReemplazo", nav: "navReemplazo", vistas: ["Simulacion", "Resultados", "Comparar"], boton: "modoReemplazo" },
+  const modos = { reemplazo: { cab: "cabReemplazo", nav: "navReemplazo", vistas: ["Simulacion", "Resultados", "Comparar", "Victima"], boton: "modoReemplazo" },
                   traduccion: { cab: "cabTraduccion", nav: "navTraduccion", vistas: ["TPaso", "Tae"], boton: "modoTraduccion" },
                   tablas: { cab: "cabTablas", nav: null, vistas: ["Tb"], boton: "modoTablas" } };
   if (!modos[cual]) cual = "reemplazo";
@@ -1953,6 +2024,8 @@ $("play").addEventListener("click", reproducir);
 $("verSimulacion").addEventListener("click", () => mostrarVista("Simulacion"));
 $("verResultados").addEventListener("click", () => mostrarVista("Resultados"));
 $("verComparar").addEventListener("click", () => mostrarVista("Comparar"));
+$("verVictima").addEventListener("click", () => mostrarVista("Victima"));
+$("v_texto").addEventListener("input", () => { clearTimeout(temporizadorV); temporizadorV = setTimeout(calcularVictima, 250); });
 
 Object.values(T_CAMPOS).forEach((id) => $(id).addEventListener("input", () => { $("t_conclusion").hidden = true; traducirPronto(); }));
 $("t_paso").addEventListener("input", (e) => { detenerT(); irAT(Number(e.target.value)); });

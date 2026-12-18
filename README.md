@@ -2,10 +2,10 @@
 
 Cuatro simuladores web interactivos para enseñar Sistemas Operativos: muestran paso a paso qué decide cada algoritmo y por qué. Los desarrollé para que la cátedra de Sistemas Operativos de la Universidad Nacional de Tierra del Fuego, Antártida e Islas del Atlántico Sur (UNTDF) los use en clase en los próximos años.
 
-- **23 algoritmos en 4 simuladores:** planificación de procesos, particiones dinámicas, memoria virtual (reemplazo de páginas, TLB, paginación y segmentación) y planificación de disco.
+- **27 algoritmos en 4 simuladores:** planificación de procesos, particiones dinámicas y fijas, memoria virtual (reemplazo de páginas, TLB, paginación y segmentación) y planificación de disco.
 - **Explica cada decisión:** en cada paso se ve el estado del sistema y el motivo de la elección, con el gráfico completo debajo (Gantt, mapa de memoria, tabla de marcos o recorrido del brazo).
 - **Comparar y ejemplos para clase:** corre todos los algoritmos con los mismos datos y trae casos preparados para mostrar cuándo conviene cada uno.
-- **499 tests con pytest.** Lo desarrollé con TDD, con escenarios calculados a mano o tomados de parciales antes de escribir cada test.
+- **678 tests con pytest.** Lo desarrollé con TDD, con escenarios calculados a mano o tomados de parciales antes de escribir cada test.
 - **Funciona sin internet:** Python + Flask, con anime.js incluida en el proyecto.
 
 ## Inicio rápido
@@ -26,10 +26,10 @@ Abrí http://127.0.0.1:5000. Los detalles de instalación y de cada simulador es
 
 | Simulador | Tema | Dirección |
 |---|---|---|
-| **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) | `/planificacion/` |
-| **memsim** | Memoria con particiones dinámicas (first, best, next y worst-fit) | `/memoria/` |
-| **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN) | `/disco/` |
-| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado), traducción de direcciones con TLB, y paginación, segmentación y segmentación paginada con tablas dadas | `/memoria-virtual/` |
+| **schedsim** | Planificación de procesos (FCFS, Prioridad, RR, SPN, SRTN) y predicción de ráfagas por envejecimiento | `/planificacion/` |
+| **memsim** | Memoria con particiones dinámicas o fijas (first, best, next y worst-fit) | `/memoria/` |
+| **discosim** | Planificación de disco (FIFO, LIFO, SSTF, SCAN, C-SCAN, LOOK, C-LOOK, N-STEP-SCAN, F-SCAN, N-STEP-LOOK, F-LOOK) | `/disco/` |
+| **vmsim** | Memoria virtual: reemplazo de páginas (Óptimo, FIFO, LRU, Reloj y Reloj mejorado; NRU y segunda oportunidad a partir de una foto de la tabla), traducción de direcciones con TLB, y paginación, segmentación y segmentación paginada con tablas dadas | `/memoria-virtual/` |
 
 ## Requisitos
 
@@ -136,6 +136,16 @@ Junto al archivo de entrada se generan:
 
 La página muestra además, en cada tick, la cola de listos en orden (con el dato que usa la política: prioridad, ráfaga o lo que falta), los bloqueados y el porqué de cada elección, junto con el diagrama de Gantt.
 
+### Predecir ráfagas (envejecimiento)
+
+SPN y SRTN necesitan la duración de la próxima ráfaga, que el SO no conoce: la estima con las anteriores. La pestaña **Predecir ráfagas** toma las ráfagas medidas, el peso `a` (entre 0 y 1) y la estimación inicial, y calcula cada estimación con
+
+```
+estimación = a × medida + (1 − a) × estimación anterior
+```
+
+mostrando la cuenta de cada paso y cuánto pesa cada medida en la última estimación (con a = 1/2, cada medida pesa la mitad que la siguiente: las viejas "envejecen").
+
 ### Criterios de la simulación
 
 **Fijados por la consigna:**
@@ -173,9 +183,9 @@ La página muestra además, en cada tick, la cola de listos en orden (con el dat
 
 ---
 
-## memsim: particiones dinámicas
+## memsim: particiones dinámicas y fijas
 
-Simula la asignación contigua de memoria para un sistema multiprogramado y monoprocesador, tick a tick. El ciclo de cada trabajo es:
+Simula la asignación contigua de memoria para un sistema multiprogramado y monoprocesador, tick a tick, con particiones dinámicas o fijas (se elige arriba, en **Particiones**). El ciclo de cada trabajo es:
 
 1. arriba;
 2. espera en la cola si no hay lugar;
@@ -228,6 +238,22 @@ El selector **Ejemplos** carga cuatro tandas de características distintas, como
 
 Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y la página arranca así. Si se cargan tiempos mayores que 0, la barra y el mapa muestran rayada la parte de cada partición que el SO está cargando o liberando.
 
+### Particiones fijas
+
+Con **Particiones: fijas**, en lugar del tamaño de la memoria se escriben las particiones, una por renglón: `tamaño, dirección de comienzo` (sin dirección, va seguida de la anterior). La página trae las del ejercicio 7 del TP 4:
+
+```
+30, 40
+40, 70
+60, 110
+30, 170
+```
+
+- La partición no se parte al asignar ni se une con sus vecinas al liberar; las cuatro estrategias eligen entre las particiones libres donde entra el trabajo.
+- La memoria que no es de ninguna partición (en el ejemplo, de 0 a 40, la del SO) se muestra rayada.
+- En la barra y en el mapa, cada partición ocupada muestra lo que usa el trabajo en su color y lo que sobra en un tono claro: es la **fragmentación interna**.
+- Resultados muestra la fragmentación externa, la interna y la total; Comparar elige la mejor por TMRt y, si empatan, por la fragmentación total.
+
 ### Criterios de la simulación
 
 - **Tabla de particiones:**
@@ -242,7 +268,8 @@ Las tandas usan los tiempos del SO en 0, como en los ejercicios de la materia, y
 - **Next-fit** sigue desde la última partición elegida y da la vuelta.
 - **Best-fit y worst-fit:** si empatan, gana la menor dirección.
 - **Retorno de un trabajo:** va desde su arribo hasta el final de su liberación.
-- **Índice de fragmentación externa:** suma, tick a tick, de la memoria libre desde que entra a memoria el primer trabajo hasta que entra el último, como se vio en la materia (en la práctica todos llegan en el instante 0). "Entrar" es recibir la partición.
+- **Índice de fragmentación externa:** suma, tick a tick, de la memoria libre desde que entra a memoria el primer trabajo hasta que entra el último, como se vio en la materia (en la práctica todos llegan en el instante 0). "Entrar" es recibir la partición. En particiones fijas, la memoria libre son las particiones libres.
+- **Índice de fragmentación interna** (particiones fijas): suma, tick a tick, de lo que cada trabajo no usa de su partición, durante todo el tiempo que la ocupa (un desperdicio de 10 durante 2 ticks suma 20). En el ejercicio 7 del TP 4 con first-fit: externa 460, interna 620, total 1080.
 
 ---
 
@@ -252,7 +279,7 @@ Tiene tres modos, que se eligen arriba: **reemplazo de páginas** y **traducció
 
 ### Datos
 
-- **Cadena de referencias:** las páginas separadas por comas o espacios. Una escritura se marca con `w`, por ejemplo `3w`.
+- **Cadena de referencias:** las páginas separadas por comas, punto y coma o espacios; pueden ser números o letras (`A B Cw`; minúsculas y mayúsculas son la misma página). Una escritura se marca con `w`, por ejemplo `3w`.
 - **Marcos:** de 1 a 20.
 - **Algoritmo:** Óptimo, FIFO, LRU, Reloj o Reloj mejorado.
 
@@ -262,6 +289,7 @@ Tiene tres modos, que se eligen arriba: **reemplazo de páginas** y **traducció
 - **La tabla de la práctica:** una columna por referencia y una fila por marco, con la página que entra resaltada, F en cada fallo y la víctima debajo (↓ si se escribe en disco). En los relojes, * = R en 1, m = M en 1 y ▸ = puntero.
 - **Resultados:** fallos de página, reemplazos, tasa de fallos y escrituras a disco.
 - **Comparar:** los cinco algoritmos y una **curva de fallos según la cantidad de marcos**, que avisa si aparece la anomalía de Belady.
+- **Elegir víctima:** sin cadena de referencias, a partir de una foto de la tabla en el momento del fallo (como el ejercicio 2 del TP 5): un renglón por página con `página, cargada, última referencia, R, M`. Dice qué página sale con **NRU** (la clase R-M más baja: 0-0, 0-1, 1-0, 1-1; si empatan, la más vieja), FIFO, LRU y **segunda oportunidad** (en orden de carga, salteando y borrando las de R = 1), con el porqué de cada una.
 
 ### Ejemplos
 
@@ -283,6 +311,7 @@ El selector **Ejemplos para clase** carga una cadena en la que gana cada algorit
 - **Cada acceso, paso a paso:** el camino de la dirección: sus bits partidos en página y desplazamiento, la TLB (acierto o fallo), la memoria (si la página está o hay fallo de página) y la dirección física (el desplazamiento pasa igual), con el tiempo y qué entró o salió de la TLB y de la memoria.
 - **Costo de cada acceso** (primero se consulta la TLB): acierto = t TLB + t memoria; fallo de TLB = t TLB + 2 × t memoria; fallo de página = además, el tiempo de fallo.
 - **Invalidación:** si una página sale de memoria, su entrada en la TLB se borra.
+- **¿Qué tasa de aciertos hace falta?** La cuenta al revés: dado un objetivo de TAE (o de sobrecarga, solo traducir), despeja la tasa de aciertos mínima de la TLB (ejercicio 13 del TP 5: 1 ns, 5 ns y objetivo 2 ns → 0,8).
 - **TAE, con las cuentas escritas:** el de la teoría de la materia, (1 − p) × t mem + p × t fallo, con p = tasa de fallos de página; el de la TLB, h × (t TLB + t mem) + (1 − h) × (t TLB + 2 × t mem), con h = tasa de aciertos; y el simulado, el promedio de lo que costó cada acceso, que junta las dos cosas.
 - **Ejemplos:** localidad (la TLB acierta casi siempre), un ciclo más grande que la TLB (no acierta nunca) e invalidación.
 
@@ -292,19 +321,20 @@ Sin memoria virtual ni TLB: las tablas ya están dadas y se sigue el camino de c
 
 | Caso | Datos | Cómo se llega a la física |
 |---|---|---|
-| **Paginación** | bits de la dirección lógica, tamaño de página y la tabla de páginas (`5, 2, 7, -`: el marco de cada página; `-` = no está en memoria) | la página se busca en la tabla y el marco se **yuxtapone** con el desplazamiento |
-| **Segmentación** | la tabla de segmentos, un renglón por segmento con base y límite (`1400, 1000`); direcciones como `(segmento, desplazamiento)` | si el desplazamiento es menor que el límite, física = **base + desplazamiento**; si no, error de direccionamiento |
+| **Paginación** | bits de la dirección lógica, tamaño de página y la tabla de páginas (`5, 2, 7, -`: el marco de cada página; `-` = no está en memoria; o pares `página:marco`) | la página se busca en la tabla y el marco se **yuxtapone** con el desplazamiento |
+| **Segmentación** | la tabla de segmentos, un renglón por segmento con base y límite (`1400, 1000`, o `s: base, límite` con el número de segmento; el límite es opcional); direcciones como `(segmento, desplazamiento)` o, si se dan los bits de la dirección y del desplazamiento, como un número que se parte en segmento y desplazamiento | si el desplazamiento es menor que el límite, física = **base + desplazamiento**; si no, error de direccionamiento |
 | **Segmentación paginada** | bits de segmento, página y offset; dónde empieza la tabla de segmentos y cuánto ocupa cada entrada de las dos tablas; un renglón por segmento cargado: `10 \| 4000 \| 6:14` (segmento, dónde empieza su tabla de páginas, página:marco) | la entrada del segmento está en base + s × tamaño de entrada y dice dónde está su tabla de páginas; la de la página, en esa base + p × tamaño de entrada, y dice el marco; el marco se yuxtapone con el offset |
 
-- **Direcciones:** en decimal, `0x` hexa o `0b` binario. En segmentación paginada, una tira de 0 y 1 con tantas cifras como bits tiene la dirección se lee en binario (`1010110000111010`).
+- **Direcciones:** en decimal, `0x` hexa o `0b` binario. Si se dieron los bits de la dirección, una tira de 0 y 1 con esa cantidad de cifras se lee en binario (`1010110000111010`).
 - **El recorrido, paso a paso:** la dirección partida en cajas (cada parte encima de la tabla que la usa), las tablas como columnas de memoria con la entrada consultada y su cuenta, la yuxtaposición o la suma, y la memoria física con el dato. Las flechas se dibujan de a una con **Siguiente**; si la traducción se corta (segmento inexistente o no cargado, fuera del límite, página no presente), se ve dónde y por qué, y se sigue con la próxima dirección.
-- **Cálculos del programa** (paginación y segmentación paginada): cantidad mínima y máxima de segmentos y de páginas, tamaño de página y tamaño máximo de un programa, con la cuenta en potencias de 2, en palabras y en bytes (con el dato "bytes por palabra").
-- **Ejemplos:** paginación en hexa (el desplazamiento pasa igual: `0x1ABC` → `0x7ABC`), la tabla de segmentos de Silberschatz con el borde del límite, y un ejercicio de la práctica de segmentación paginada (`1010110000111010` con 4 | 3 | 9 bits y entradas de 3 y 2 palabras → 7226).
+- **Cálculos del programa** (paginación y segmentación paginada): cantidad mínima y máxima de segmentos y de páginas, tamaño de página y tamaño máximo de un programa, con la cuenta en potencias de 2, en palabras y en bytes (con el dato "bytes por palabra"). En paginación, si se da el tamaño de la memoria física (por ejemplo `2^32`), también la cantidad de marcos y los bits del marco y de la dirección física (ejercicio 12 del TP 4).
+- **Ejemplos:** paginación en hexa (el desplazamiento pasa igual: `0x1ABC` → `0x7ABC`), la tabla de segmentos de Silberschatz con el borde del límite, segmentación con direcciones en binario (ejercicio 14 del TP 4) y un ejercicio de la práctica de segmentación paginada (`1010110000111010` con 4 | 3 | 9 bits y entradas de 3 y 2 palabras → 7226).
 
 ### Criterios de la simulación
 
 - **Fallos:** los fallos con marcos vacíos cuentan como fallos; aparte se cuentan los reemplazos.
 - **Marcos:** se llenan en orden y la página nueva ocupa el marco de la víctima, así cada fila de la tabla es siempre el mismo marco.
+- **NRU (Elegir víctima):** el desempate dentro de la clase es la página más vieja, como se vio en clase.
 - **Óptimo:** sale la que se vuelve a usar más tarde; si varias no se usan más, la que se cargó primero.
 - **Reloj:** cargar o usar una página pone R = 1. En un fallo, el puntero busca la primera con R = 0 y pone en 0 las que saltea. Después de cargar, el puntero queda en el marco siguiente; en un acierto no se mueve. *Pendiente de confirmar con la cátedra.*
 - **Reloj mejorado:** primera vuelta, busca R = 0 y M = 0 sin tocar bits; segunda vuelta, busca R = 0 y M = 1 poniendo R en 0; si no encontró, repite. *Pendiente de confirmar con la cátedra.*
@@ -327,7 +357,7 @@ Simula el orden en que se atienden las peticiones a un disco y calcula el tiempo
   - TP: total de pistas, de 0 a TP;
   - PC: posición de las cabezas;
   - SC: sentido.
-- **N y k:** N es el largo de cada sublista en N-STEP-SCAN; k es la cantidad de peticiones de la primera lista en F-SCAN.
+- **N y k:** N es el largo de cada sublista en N-STEP-SCAN y N-STEP-LOOK; k es la cantidad de peticiones de la primera lista en F-SCAN y F-LOOK.
 
 Las cadenas y los parámetros se recuerdan en el navegador y se pueden guardar y cargar como archivo JSON.
 
@@ -335,12 +365,15 @@ Las cadenas y los parámetros se recuerdan en el navegador y se pueden guardar y
 
 - **Simulación**, por pasos: una regla con las pistas, el brazo que se mueve, las peticiones pendientes (con su distancia al brazo) y las atendidas, y **por qué va a esa pista** (distancias en SSTF, sentido del barrido, sublistas que esperan, ida al extremo o salto). Debajo, el gráfico del recorrido del brazo.
 - **Tiempos:** rr = 30.000 / VR, tt1B = TT1S × TB y taT = st + rr + tt, con la cuenta, cuántos STM y rr se consideraron y el orden de atención con la distancia de cada movimiento y la total (dt).
-- **Comparar:** los nueve algoritmos con los mismos datos.
+- **Comparar:** los once algoritmos con los mismos datos.
 
 ### Modelos de seek
 
 - **Consigna:** un STM por cada petición que obliga a mover el brazo. Con este modelo la distancia no cambia el taT, y varios algoritmos suelen empatar.
-- **Proporcional (opcional):** st = dt × (3 × STM / TP). Un seek medio equivale a recorrer un tercio del disco, así que gana el que mueve menos el brazo.
+- **Proporcional al STM:** st = dt × (3 × STM / TP). Un seek medio equivale a recorrer un tercio del disco, así que gana el que mueve menos el brazo.
+- **Proporcional al recorrido completo:** st = dt × (t recorrido / TP), con t recorrido = lo que tarda el brazo en ir de la pista 0 a la TP.
+
+El modelo se elige en los parámetros; los tres muestran la cuenta en Tiempos.
 
 ### Ejemplos
 
@@ -352,21 +385,21 @@ El selector **Ejemplos** carga una cadena por estrategia, con seek proporcional:
 | La misma, al revés | LIFO |
 | Grupos de peticiones cerca de la cabeza | SSTF |
 | Un grupo cercano contra el sentido tienta a SSTF | LOOK |
-| Todas adelante y la última en el extremo | Empatan SCAN, C-SCAN, C-LOOK, N-STEP y F-SCAN |
+| Todas adelante y la última en el extremo | Empatan los barridos: SCAN, C-SCAN, C-LOOK, N-STEP y F (con SCAN o con LOOK) |
 
-SCAN, C-SCAN y C-LOOK no pueden recorrer menos que LOOK, porque la ida al extremo y el salto de retorno suman distancia. N-STEP y F-SCAN atienden cada sublista con SCAN. Su ventaja no es la distancia sino la equidad: ninguna petición espera más de un barrido.
+SCAN, C-SCAN y C-LOOK no pueden recorrer menos que LOOK, porque la ida al extremo y el salto de retorno suman distancia. N-STEP-SCAN y F-SCAN atienden cada sublista con SCAN; N-STEP-LOOK y F-LOOK, con LOOK. Su ventaja no es la distancia sino la equidad: ninguna petición espera más de un barrido.
 
 ### Criterios de la simulación
 
 - **Pistas:** van de 0 a TP. *Pendiente de confirmar con la cátedra.*
-- **Sentido:** si PC = 0 es creciente; si PC = TP, decreciente. FIFO y LIFO no lo usan.
+- **Sentido:** se da como dato (SC), interpretando las peticiones del ejercicio; si PC = 0 es creciente y si PC = TP, decreciente. FIFO y LIFO no lo usan.
 - **SCAN y LOOK:** SCAN llega al extremo antes de volver, salvo que no queden peticiones del otro lado; LOOK vuelve en la última petición.
 - **C-SCAN y C-LOOK:** C-SCAN salta al extremo opuesto; C-LOOK, a la petición más lejana del otro lado. El salto suma distancia.
 - **SSTF:** a igual distancia, gana la petición que está en el sentido actual.
-- **N-STEP y F-SCAN:**
+- **N-STEP y F (SCAN y LOOK):**
   - N-STEP arma sublistas de N peticiones en el orden de la cadena;
   - F-SCAN pone las primeras k peticiones en la primera lista y el resto en la segunda;
-  - cada sublista se atiende con SCAN.
+  - cada sublista se atiende con SCAN (N-STEP-SCAN, F-SCAN) o con LOOK (N-STEP-LOOK, F-LOOK).
 - **Misma pista:** las peticiones a la misma pista se atienden seguidas, sin movimiento.
 - **Tiempos con el modelo de la consigna:** *pendientes de confirmar con la cátedra.*
 
@@ -378,15 +411,15 @@ SCAN, C-SCAN y C-LOOK no pueden recorrer menos que LOOK, porque la ida al extrem
 src/
   simuladores/    Servidor común y portada (python -m simuladores)
   schedsim/       Planificación de procesos
-      process.py, eventos.py, planificador.py, motor.py
+      process.py, eventos.py, planificador.py, motor.py, envejecimiento.py
       cargador.py, metricas.py, salidas.py, programa.py
       web.py, servidor.py, static/
-  memsim/         Particiones dinámicas
-      particiones.py, estrategias.py, trabajo.py, motor.py
+  memsim/         Particiones dinámicas y fijas
+      particiones.py, fijas.py, estrategias.py, trabajo.py, motor.py
       cargador.py, metricas.py, salidas.py, programa.py
       ejemplos.py, web.py, servidor.py, static/
   vmsim/          Memoria virtual
-      modelo.py, algoritmos.py, direcciones.py, tlb.py, accesos.py
+      modelo.py, algoritmos.py, foto.py, direcciones.py, tlb.py, accesos.py
       tablas.py, segpag.py, calculos.py (paginación y segmentación con tablas dadas)
       ejemplos.py, web.py, web_tablas.py, servidor.py, static/
   discosim/       Planificación de disco
