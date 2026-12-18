@@ -41,7 +41,8 @@ def test_paginacion_calculos_con_los_bits_de_la_direccion():
     r = traducir_tablas({**PAGINACION, "bits_direccion": 16})
     assert r["calculos"] == {
         "bits_direccion": 16, "bits_pagina": 6, "bits_offset": 10, "min_paginas": 1, "max_paginas": 64,
-        "tamanio_pagina": 1024, "tamanio_max_programa": 65536,
+        "tamanio_pagina": 1024, "tamanio_max_programa": 65536, "entradas_tabla": 64,
+        "memoria_fisica": None, "bits_fisica": None, "marcos": None, "bits_marco": None, "bits_entrada": None,
     }
 
 
@@ -65,7 +66,7 @@ def test_paginacion_bits_invalidos(cambio, fragmento):
 def test_segmentacion_lee_pares_y_la_tabla_por_renglon():
     r = traducir_tablas(SEGMENTACION)
     json.dumps(r)
-    assert r["segmentos"][0] == {"base": 1400, "limite": 1000}
+    assert r["segmentos"][0] == {"segmento": 0, "base": 1400, "limite": 1000}
     d = r["direcciones"]
     assert d[0]["logica"] == [2, 53] and d[0]["fisica"] == 4353
     assert d[1]["fisica"] == 4052
@@ -214,4 +215,4 @@ def test_servidor_traduce_con_tablas(cliente):
 
 def test_servidor_entrega_los_ejemplos_de_tablas(cliente):
     r = cliente.get("/memoria-virtual/api/ejemplos-tablas")
-    assert r.status_code == 200 and len(r.get_json()) == 3
+    assert r.status_code == 200 and len(r.get_json()) == 4

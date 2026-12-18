@@ -141,6 +141,16 @@ input[type="range"] { flex: 1 1 200px; accent-color: var(--acento); }
 .tarjeta dt { color: var(--suave); }
 .tarjeta dd { margin: 0; font-weight: 600; text-align: right; }
 .tanda { padding: 16px 20px; display: grid; gap: 14px; }
+.prediccion h2 { margin: 0; font-size: 1.1rem; }
+.prediccion > .nota { margin: 0; }
+.campos-pred { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 18px; }
+.campos-pred label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.campos-pred small { color: var(--suave); font-weight: 400; }
+.error-pred { color: var(--error); font-weight: 600; margin: 0; min-height: 0; }
+.tabla-pred { border-collapse: collapse; width: 100%; max-width: 640px; }
+.tabla-pred th, .tabla-pred td { padding: 6px 10px; border-bottom: 1px solid var(--linea); text-align: right; }
+.tabla-pred .izq { text-align: left; }
+.cuenta-pred { font: .92rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--hundido); border-radius: 8px; padding: 8px 12px; overflow-x: auto; white-space: pre-wrap; }
 .grandes { display: flex; flex-wrap: wrap; gap: 28px; }
 .grandes div { display: grid; }
 .grandes b { font-size: 1.8rem; font-weight: 650; letter-spacing: -.02em; }
@@ -264,6 +274,7 @@ C,2,1,1,0,10</textarea>
   <button role="tab" id="verSimulacion" aria-selected="true">Simulación</button>
   <button role="tab" id="verResultados" aria-selected="false">Resultados</button>
   <button role="tab" id="verComparar" aria-selected="false">Comparar algoritmos</button>
+  <button role="tab" id="verPrediccion" aria-selected="false">Predecir ráfagas</button>
 </nav>
 
 <main>
@@ -321,6 +332,24 @@ C,2,1,1,0,10</textarea>
       <h2>Tiempo medio de retorno con cada algoritmo</h2>
       <div id="comparacion"></div>
       <p class="nota">Los mismos procesos y tiempos del SO. Menos es mejor. Hacé clic en un algoritmo para verlo en la simulación.</p>
+    </section>
+  </div>
+
+  <!-- W18: predicción de la próxima ráfaga por envejecimiento -->
+  <div id="vistaPrediccion" class="resultados" hidden>
+    <section class="panel tanda prediccion">
+      <h2>Predicción de la próxima ráfaga (envejecimiento)</h2>
+      <p class="nota">SPN y SRTN necesitan saber cuánto va a durar la próxima ráfaga, y el SO no lo sabe: lo estima con las anteriores. Cada estimación mezcla la última ráfaga medida con la estimación anterior: <b>estimación = a × medida + (1 − a) × estimación anterior</b>.</p>
+      <div class="campos-pred">
+        <label>Ráfagas medidas <input id="pr_medidas" type="text" value="40, 20, 40, 15" spellcheck="false"><small>de la más vieja a la más reciente</small></label>
+        <label>a <input id="pr_a" type="text" value="1/2" spellcheck="false"><small>entre 0 y 1; acepta 1/2 o 0,5</small></label>
+        <label>Estimación inicial <input id="pr_inicial" type="text" placeholder="(la primera medida)" spellcheck="false"><small>opcional</small></label>
+      </div>
+      <p class="error-pred" id="pr_error" role="alert"></p>
+      <div class="grandes" id="pr_resultado"></div>
+      <table class="tabla-pred num" id="pr_tabla"></table>
+      <code class="cuenta-pred" id="pr_pesos"></code>
+      <p class="nota" id="pr_nota"></p>
     </section>
   </div>
 </main>
@@ -784,7 +813,8 @@ function detener() {
 }
 
 function mostrarVista(cual) {
-  ["Simulacion", "Resultados", "Comparar"].forEach((v) => {
+  if (cual === "Prediccion") predecir();
+  ["Simulacion", "Resultados", "Comparar", "Prediccion"].forEach((v) => {
     $(`vista${v}`).hidden = v !== cual;
     $(`ver${v}`).setAttribute("aria-selected", String(v === cual));
   });
@@ -850,6 +880,37 @@ $("play").addEventListener("click", reproducir);
 $("verSimulacion").addEventListener("click", () => mostrarVista("Simulacion"));
 $("verResultados").addEventListener("click", () => mostrarVista("Resultados"));
 $("verComparar").addEventListener("click", () => mostrarVista("Comparar"));
+$("verPrediccion").addEventListener("click", () => mostrarVista("Prediccion"));
+["pr_medidas", "pr_a", "pr_inicial"].forEach((id) => $(id).addEventListener("input", predecir));
+
+// ---------- W18: predicción de ráfagas ----------
+
+async function predecir() {
+  const r = await pedir("api/envejecimiento", { medidas: $("pr_medidas").value, a: $("pr_a").value, inicial: $("pr_inicial").value });
+  if (r.error) { $("pr_error").textContent = r.error; return; }
+  $("pr_error").textContent = "";
+  const n = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(3).replace(/\.?0+$/, "").replace(".", ","));
+  const a = n(r.a);
+  const unoMenosA = n(1 - r.a);
+  $("pr_resultado").innerHTML = `<div><b class="num">${n(r.prediccion)}</b><span>predicción de la próxima ráfaga</span></div>`;
+  let filas = "";
+  let anterior = r.inicial;
+  r.estimaciones.forEach((e, i) => {
+    const t = r.medidas[i];
+    const cuenta = anterior === null ? `la primera medida` : `${a} × ${n(t)} + ${unoMenosA} × ${n(anterior)}`;
+    filas += `<tr><td>${i + 1}</td><td>${n(t)}</td><td class="izq">${cuenta}</td><td><b>${n(e)}</b></td></tr>`;
+    anterior = e;
+  });
+  $("pr_tabla").innerHTML = `<thead><tr><th>#</th><th>Medida</th><th class="izq">Cuenta</th><th>Estimación</th></tr></thead><tbody>${filas}</tbody>`;
+  const fraccion = (w) => { for (const d of [1, 2, 4, 8, 16, 32, 64, 128]) { const x = w * d; if (Math.abs(x - Math.round(x)) < 1e-9) return d === 1 ? n(w) : `${Math.round(x)}/${d}`; } return n(w); };
+  const terminos = r.medidas.map((t, i) => `${fraccion(r.pesos[i])} × ${n(t)}`);
+  if (r.inicial !== null) terminos.unshift(`${fraccion(r.peso_inicial)} × ${n(r.inicial)} (inicial)`);
+  $("pr_pesos").textContent = `predicción = ${terminos.join(" + ")} = ${n(r.prediccion)}`;
+  $("pr_nota").textContent = r.a === 0.5
+    ? "Con a = 1/2 cada medida pesa la mitad que la siguiente: las viejas se van olvidando (envejecen)."
+    : r.a > 0.5 ? "Con a grande pesa más la última ráfaga: la estimación reacciona rápido a los cambios."
+    : "Con a chico pesa más la historia: la estimación cambia despacio.";
+}
 document.addEventListener("keydown", (e) => {
   if (!resultado || $("vistaSimulacion").hidden) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;

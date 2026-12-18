@@ -90,24 +90,41 @@ def _barrer(peticiones, posicion, sentido, modo, maximo=None, sublista=None):
 
 
 def nstep_scan(peticiones, posicion, sentido, maximo, n):
-    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
-        raise ValueError("n debe ser un entero mayor o igual que 1")
-    sublistas = [tuple(peticiones[i:i + n]) for i in range(0, len(peticiones), n)]
-    return _scan_por_sublistas(sublistas, posicion, sentido, maximo)
+    return _por_sublistas(_sublistas_de_n(peticiones, n), posicion, sentido, "scan", maximo)
+
+
+def nstep_look(peticiones, posicion, sentido, n):
+    """Como N-STEP-SCAN, pero cada sublista se atiende con LOOK (DI-26)."""
+    return _por_sublistas(_sublistas_de_n(peticiones, n), posicion, sentido, "look")
 
 
 def fscan(peticiones, posicion, sentido, maximo, k):
+    return _por_sublistas(_dos_listas(peticiones, k), posicion, sentido, "scan", maximo)
+
+
+def flook(peticiones, posicion, sentido, k):
+    """Como F-SCAN, pero cada lista se atiende con LOOK (DI-26)."""
+    return _por_sublistas(_dos_listas(peticiones, k), posicion, sentido, "look")
+
+
+def _sublistas_de_n(peticiones, n):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError("n debe ser un entero mayor o igual que 1")
+    return [tuple(peticiones[i:i + n]) for i in range(0, len(peticiones), n)]
+
+
+def _dos_listas(peticiones, k):
     if isinstance(k, bool) or not isinstance(k, int) or not 1 <= k <= len(peticiones):
         raise ValueError(f"k debe ser un entero entre 1 y {len(peticiones)}")
     sublistas = [tuple(peticiones[:k])]
     if k < len(peticiones):
         sublistas.append(tuple(peticiones[k:]))
-    return _scan_por_sublistas(sublistas, posicion, sentido, maximo)
+    return sublistas
 
 
-def _scan_por_sublistas(sublistas, posicion, sentido, maximo):
+def _por_sublistas(sublistas, posicion, sentido, modo, maximo=None):
     pasos = []
     for numero, sublista in enumerate(sublistas, start=1):
-        nuevos, posicion, sentido = _barrer(sublista, posicion, sentido, "scan", maximo, numero)
+        nuevos, posicion, sentido = _barrer(sublista, posicion, sentido, modo, maximo, numero)
         pasos.extend(nuevos)
     return Recorrido(tuple(pasos), tuple(sublistas))

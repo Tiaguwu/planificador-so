@@ -40,7 +40,7 @@ def test_las_referencias_pueden_venir_como_lista():
 
 @pytest.mark.parametrize("datos, campo", [
     ({"referencias": "", "marcos": 3, "algoritmo": "FIFO"}, "referencias"),
-    ({"referencias": "1, x", "marcos": 3, "algoritmo": "FIFO"}, "referencia 2"),
+    ({"referencias": "1, 3x", "marcos": 3, "algoritmo": "FIFO"}, "referencia 2"),
     ({"referencias": "1", "marcos": "tres", "algoritmo": "FIFO"}, "marcos"),
     ({"referencias": "1", "marcos": 0, "algoritmo": "FIFO"}, "marcos"),
     ({"referencias": "1", "marcos": 21, "algoritmo": "FIFO"}, "marcos"),

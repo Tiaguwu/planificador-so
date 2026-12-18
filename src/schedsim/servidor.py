@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify, request, send_from_directory
 
-from schedsim.web import comparar, simular, texto_a_lista
+from schedsim.web import comparar, predecir_rafaga, simular, texto_a_lista
 
 bp = Blueprint("planificacion", __name__, static_folder="static")
 
@@ -23,6 +23,11 @@ def api_comparar():
 @bp.post("/api/procesos")
 def api_procesos():
     return _responder(texto_a_lista(request.get_json(silent=True) or {}))
+
+
+@bp.post("/api/envejecimiento")
+def api_envejecimiento():
+    return _responder(predecir_rafaga(request.get_json(silent=True) or {}))
 
 
 def _responder(resultado):

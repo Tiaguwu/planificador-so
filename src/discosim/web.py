@@ -15,6 +15,8 @@ ALGORITMOS = {
     "CLOOK": "C-LOOK",
     "NSTEP": "N-STEP-SCAN",
     "FSCAN": "F-SCAN",
+    "NSTEPLOOK": "N-STEP-LOOK",
+    "FLOOK": "F-LOOK",
 }
 SIN_SENTIDO = {"FIFO", "LIFO"}
 
@@ -55,7 +57,7 @@ def comparar(datos):
 
     comparacion = []
     for clave, nombre in ALGORITMOS.items():
-        parametro = n if clave == "NSTEP" else k if clave == "FSCAN" else None
+        parametro = n if clave in ("NSTEP", "NSTEPLOOK") else k if clave in ("FSCAN", "FLOOK") else None
         recorrido = _ejecutar(clave, disco, sentido, parametro)
         tiempos = _tiempos(recorrido, disco)
         comparacion.append({
@@ -95,8 +97,13 @@ def _leer_disco(datos):
     if disco["pc"] > disco["tp"]:
         raise ValueError(f"pc debe estar entre 0 y {disco['tp']}")
     disco["modelo"] = datos.get("modelo", "promedio")
-    if disco["modelo"] not in ("promedio", "proporcional"):
-        raise ValueError("modelo debe ser 'promedio' o 'proporcional'")
+    if disco["modelo"] not in ("promedio", "proporcional", "recorrido"):
+        raise ValueError("modelo debe ser 'promedio', 'proporcional' o 'recorrido'")
+    disco["t_recorrido"] = None
+    if disco["modelo"] == "recorrido":
+        disco["t_recorrido"] = _leer_numero(datos, "t_recorrido", 0)
+        if disco["t_recorrido"] <= 0:
+            raise ValueError("t_recorrido debe ser un número mayor que 0")
     disco["peticiones"] = _leer_peticiones(datos.get("pistas"), disco["tp"])
     return disco
 
@@ -143,9 +150,9 @@ def _leer_sentido(datos, disco, algoritmo):
 
 
 def _leer_parametro(datos, algoritmo, cantidad):
-    if algoritmo == "NSTEP":
+    if algoritmo in ("NSTEP", "NSTEPLOOK"):
         return _leer_numero(datos, "n", 1, entero=True)
-    if algoritmo == "FSCAN":
+    if algoritmo in ("FSCAN", "FLOOK"):
         k = _leer_numero(datos, "k", 1, entero=True)
         if k > cantidad:
             raise ValueError(f"k debe estar entre 1 y {cantidad}")
@@ -182,13 +189,17 @@ def _ejecutar(algoritmo, disco, sentido, parametro):
         return algoritmos.clook(peticiones, pc, sentido)
     if algoritmo == "NSTEP":
         return algoritmos.nstep_scan(peticiones, pc, sentido, tp, parametro)
+    if algoritmo == "NSTEPLOOK":
+        return algoritmos.nstep_look(peticiones, pc, sentido, parametro)
+    if algoritmo == "FLOOK":
+        return algoritmos.flook(peticiones, pc, sentido, parametro)
     return algoritmos.fscan(peticiones, pc, sentido, tp, parametro)
 
 
 def _tiempos(recorrido, disco):
     return calcular_tiempos(
         recorrido, stm=disco["stm"], vr=disco["vr"], tt1s=disco["tt1s"], tb=disco["tb"],
-        modelo=disco["modelo"], maximo=disco["tp"],
+        modelo=disco["modelo"], maximo=disco["tp"], t_recorrido=disco["t_recorrido"],
     )
 
 
@@ -231,6 +242,7 @@ def _tiempos_a_dict(t):
         "tt1b": t.tt1b,
         "modelo": t.modelo,
         "seek_por_pista": t.seek_por_pista,
+        "t_recorrido": t.t_recorrido,
         "st_total": t.st_total,
         "rr_total": t.rr_total,
         "tt_total": t.tt_total,

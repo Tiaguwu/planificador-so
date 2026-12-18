@@ -53,13 +53,14 @@ EJEMPLOS = [
         ),
     },
     {
-        "nombre": "Empate de SCAN, C-SCAN, C-LOOK, N-STEP y F-SCAN",
+        "nombre": "Empate de los barridos (SCAN, C-SCAN, C-LOOK, N-STEP y F)",
         "datos": _datos("SCAN", [100, 250, 400, 500, 650, 800, 900, 1100, 1250, 1400, 1500,
                                  1650, 1800, 1900, 2000], pc=0),
-        "ganadores": {"SCAN", "CSCAN", "LOOK", "CLOOK", "NSTEP", "FSCAN", "SSTF", "FIFO"},
+        "ganadores": {"SCAN", "CSCAN", "LOOK", "CLOOK", "NSTEP", "FSCAN", "NSTEPLOOK", "FLOOK", "SSTF", "FIFO"},
         "conclusion": (
             "Todas las peticiones están adelante y la última en el extremo: SCAN no recorre de más, "
-            "C-SCAN y C-LOOK no saltan y las sublistas van en el mismo sentido. Es su mejor caso, "
+            "C-SCAN y C-LOOK no saltan y las sublistas van en el mismo sentido (N-STEP y F, con SCAN "
+            "o con LOOK). Es su mejor caso, "
             "porque en distancia nunca pueden recorrer menos que LOOK (suman la ida al extremo o el "
             "retorno). Su ventaja es la equidad: ninguna petición espera más de un barrido."
         ),

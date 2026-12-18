@@ -9,13 +9,16 @@ class Referencia:
 
 
 def leer_referencias(texto):
-    """'7, 0, 1w' -> [Referencia(7), Referencia(0), Referencia(1, True)] (VM-3)."""
+    """'7, 0, 1w' -> [Referencia(7), Referencia(0), Referencia(1, True)] (VM-3).
+    Las páginas también pueden ser una letra (VM-38): 'A B Cw'; las minúsculas son la misma página."""
     referencias = []
-    for numero, parte in enumerate(re.split(r"[,\s]+", texto.strip()), start=1):
-        coincide = re.fullmatch(r"(\d+)([wW]?)", parte)
+    for numero, parte in enumerate(re.split(r"[,;\s]+", texto.strip()), start=1):
+        coincide = re.fullmatch(r"(\d+|[A-Za-z])([wW]?)", parte)
         if not coincide:
-            raise ValueError(f"referencia {numero}: '{parte}' no es una página (ej.: 3 o 3w)")
-        referencias.append(Referencia(int(coincide.group(1)), bool(coincide.group(2))))
+            raise ValueError(f"referencia {numero}: '{parte}' no es una página (ej.: 3, 3w, A o Aw)")
+        pagina = coincide.group(1)
+        pagina = int(pagina) if pagina.isdigit() else pagina.upper()
+        referencias.append(Referencia(pagina, bool(coincide.group(2))))
     return referencias
 
 

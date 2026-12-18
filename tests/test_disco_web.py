@@ -71,12 +71,13 @@ def test_datos_invalidos(cambio, se_menciona):
     assert se_menciona in resultado["error"]
 
 
-def test_comparar_los_nueve_algoritmos():
+def test_comparar_los_once_algoritmos():
     resultado = comparar(PARCIAL)
 
     json.dumps(resultado)
     nombres = [c["nombre"] for c in resultado["comparacion"]]
-    assert nombres == ["FIFO", "LIFO", "SSTF", "SCAN", "C-SCAN", "LOOK", "C-LOOK", "N-STEP-SCAN", "F-SCAN"]
+    assert nombres == ["FIFO", "LIFO", "SSTF", "SCAN", "C-SCAN", "LOOK", "C-LOOK", "N-STEP-SCAN", "F-SCAN",
+                       "N-STEP-LOOK", "F-LOOK"]
     sstf = resultado["comparacion"][2]
     assert sstf["distancia_total"] == 2120
 

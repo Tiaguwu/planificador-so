@@ -160,3 +160,35 @@ def _registro_a_dict(registro, procesos):
         "rafaga": [registro.rafagas[p.pid] for p in procesos],
         "ticks_en_cpu": registro.ticks_en_cpu,
     }
+
+
+# ---------- Predicción de ráfagas por envejecimiento (W18) ----------
+
+def predecir_rafaga(datos):
+    """medidas: '40, 20, 40, 15'; a: '1/2', '0,5' o 0.5; inicial: opcional."""
+    from schedsim.envejecimiento import predecir
+    import re as _re
+
+    def numero(texto, nombre):
+        texto = str(texto).strip().replace(",", ".")
+        fraccion = _re.fullmatch(r"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)", texto)
+        try:
+            if fraccion:
+                return float(fraccion.group(1)) / float(fraccion.group(2))
+            return float(texto)
+        except (ValueError, ZeroDivisionError):
+            raise ValueError(f"{nombre}: '{texto}' no es un número") from None
+
+    try:
+        partes = [p for p in _re.split(r"[,;\s]+", str(datos.get("medidas", "")).strip()) if p]
+        if not partes:
+            raise ValueError("medidas: escribí las ráfagas medidas, de la más vieja a la más reciente")
+        medidas = [numero(p, f"medida {i}") for i, p in enumerate(partes, start=1)]
+        a = numero(datos.get("a", ""), "a")
+        inicial = datos.get("inicial")
+        inicial = None if inicial in (None, "") else numero(inicial, "estimación inicial")
+        p = predecir(medidas, a, inicial)
+    except ValueError as error:
+        return {"error": str(error)}
+    return {"medidas": list(p.medidas), "a": p.a, "inicial": p.inicial, "estimaciones": list(p.estimaciones),
+            "pesos": list(p.pesos), "peso_inicial": p.peso_inicial, "prediccion": p.prediccion}

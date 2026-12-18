@@ -48,7 +48,7 @@ def test_leer_referencias():
 
 def test_leer_referencias_con_error_dice_cual():
     with pytest.raises(ValueError, match="referencia 2"):
-        leer_referencias("3, x")
+        leer_referencias("3, 3x")      # "x" sola es la página X (VM-38)
 
 
 @pytest.mark.parametrize("referencias, marcos", [("1, 2", 0), ("", 3)])

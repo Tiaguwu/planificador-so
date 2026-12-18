@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request, send_from_directory
 
 from vmsim.web import comparar, ejemplos, ejemplos_traduccion, simular, traducir_accesos
-from vmsim.web_tablas import ejemplos_tablas, traducir_tablas
+from vmsim.web_tablas import calcular_tasa_tlb, ejemplos_tablas, traducir_tablas
 
 bp = Blueprint("memoria_virtual", __name__, static_folder="static")
 
@@ -44,6 +44,11 @@ def api_tablas():
 @bp.get("/api/ejemplos-tablas")
 def api_ejemplos_tablas():
     return jsonify(ejemplos_tablas())
+
+
+@bp.post("/api/tasa-tlb")
+def api_tasa_tlb():
+    return _responder(calcular_tasa_tlb(request.get_json(silent=True) or {}))
 
 
 def _responder(resultado):

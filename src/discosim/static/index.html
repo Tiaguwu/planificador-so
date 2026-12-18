@@ -270,6 +270,7 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
         <option value="FIFO">FIFO</option><option value="LIFO">LIFO</option><option value="SSTF">SSTF</option>
         <option value="SCAN">SCAN</option><option value="CSCAN">C-SCAN</option><option value="LOOK">LOOK</option>
         <option value="CLOOK">C-LOOK</option><option value="NSTEP">N-STEP-SCAN</option><option value="FSCAN">F-SCAN</option>
+        <option value="NSTEPLOOK">N-STEP-LOOK</option><option value="FLOOK">F-LOOK</option>
       </select>
     </label>
     <label class="politica" id="campoN">N <input id="n" type="number" min="1"></label>
@@ -312,8 +313,9 @@ button.editar[aria-expanded="true"]::before { -webkit-mask-image: url("data:imag
       <label>VR <input id="vr" type="number" min="1" step="any"><small>Velocidad de rotación, en rpm</small></label>
       <label>TT1S <input id="tt1s" type="number" min="0" step="any"><small>Tiempo para transferir un sector, en ms</small></label>
       <label>TB <input id="tb" type="number" min="1"><small>Sectores por bloque</small></label>
-      <label>Seek <select id="modelo"><option value="promedio">un STM por movimiento</option><option value="proporcional">según la distancia</option></select>
-        <small>"Un STM por movimiento" es el de la consigna; "según la distancia" cuenta 3 × STM / TP por pista</small></label>
+      <label>Seek <select id="modelo"><option value="promedio">un STM por movimiento</option><option value="proporcional">según la distancia (con el STM)</option><option value="recorrido">según la distancia (con el recorrido completo)</option></select>
+        <small>"Un STM por movimiento" es el de la consigna. Según la distancia, cada pista cuesta 3 × STM / TP, o el tiempo de recorrer todo el disco / TP</small></label>
+      <label id="campoRecorrido">Recorrido completo <input id="t_recorrido" type="number" min="0" step="any"><small>Lo que tarda el brazo en ir de la pista 0 a la TP, en ms</small></label>
     </div>
   </section>
   <div class="ejemplo" id="conclusion" hidden></div>
@@ -401,14 +403,16 @@ const MODO_OSCURO = matchMedia("(prefers-color-scheme: dark)").matches;
 const COLORES = MODO_OSCURO
   ? ["#D94E86", "#9B5DE5", "#EB7A8B", "#B8A1E3", "#B83B7E", "#A6689E", "#F4A6B8", "#6A2C91"]
   : ["#D94E86", "#6A2C91", "#9B5DE5", "#EB7A8B", "#B83B7E", "#A6689E", "#B8A1E3", "#F4A6B8"];
-const NOMBRES = { FIFO: "FIFO", LIFO: "LIFO", SSTF: "SSTF", SCAN: "SCAN", CSCAN: "C-SCAN", LOOK: "LOOK", CLOOK: "C-LOOK", NSTEP: "N-STEP-SCAN", FSCAN: "F-SCAN" };
-const CAMPOS = ["stm", "vr", "tt1s", "tb", "tp", "pc", "sc", "algoritmo", "n", "k", "modelo"];
+const NOMBRES = { FIFO: "FIFO", LIFO: "LIFO", SSTF: "SSTF", SCAN: "SCAN", CSCAN: "C-SCAN", LOOK: "LOOK", CLOOK: "C-LOOK", NSTEP: "N-STEP-SCAN", FSCAN: "F-SCAN", NSTEPLOOK: "N-STEP-LOOK", FLOOK: "F-LOOK" };
+const CAMPOS = ["stm", "vr", "tt1s", "tb", "tp", "pc", "sc", "algoritmo", "n", "k", "modelo", "t_recorrido"];
+const CON_N = ["NSTEP", "NSTEPLOOK"];
+const CON_K = ["FSCAN", "FLOOK"];
 const POR_DEFECTO = {
   cadenaA: "100, 1000, 1050, 200, 2000, 550, 500, 220, 220, 700, 1000",
   cadenaB: "55, 58, 39, 18, 90, 160, 150, 38, 184, 12, 1500, 760, 30, 1999, 400",
   elegida: "A",
   stm: 20, vr: 10000, tt1s: 0.09375, tb: 2, tp: 2000, pc: 320, sc: "C",
-  algoritmo: "SSTF", n: 5, k: 6, modelo: "promedio",
+  algoritmo: "SSTF", n: 5, k: 6, modelo: "promedio", t_recorrido: 40,
 };
 
 let resultado = null;
@@ -448,14 +452,16 @@ function datosParaSimular() {
     algoritmo: e.algoritmo, sc: e.sc, modelo: e.modelo,
     stm: Number(e.stm), vr: Number(e.vr), tt1s: Number(e.tt1s),
     tb: Number(e.tb), tp: Number(e.tp), pc: Number(e.pc), n: Number(e.n), k: Number(e.k),
+    t_recorrido: Number(e.t_recorrido),
   };
 }
 
 function actualizarCampos() {
   const algoritmo = $("algoritmo").value;
   const pc = Number($("pc").value), tp = Number($("tp").value);
-  $("campoN").hidden = algoritmo !== "NSTEP";
-  $("campoK").hidden = algoritmo !== "FSCAN";
+  $("campoN").hidden = !CON_N.includes(algoritmo);
+  $("campoK").hidden = !CON_K.includes(algoritmo);
+  $("campoRecorrido").hidden = $("modelo").value !== "recorrido";
   $("campoSentido").hidden = algoritmo === "FIFO" || algoritmo === "LIFO" || pc === 0 || pc === tp;
   ["A", "B"].forEach((l) => {
     const n = $("cadena" + l).value.split(/[,;\s]+/).filter(Boolean).length;
@@ -616,6 +622,8 @@ function reglaGeneral() {
     CLOOK: "Barre en un solo sentido: después de la última petición salta a la más lejana del otro lado y sigue en el mismo sentido.",
     NSTEP: `Divide la cadena en sublistas de ${n} y atiende cada una con SCAN; las que llegan después esperan su sublista. ${subl}.`,
     FSCAN: `Atiende con SCAN las primeras ${k} peticiones; las demás esperan en una segunda lista. ${subl}.`,
+    NSTEPLOOK: `Divide la cadena en sublistas de ${n} y atiende cada una con LOOK (da la vuelta en la última petición, sin ir al extremo); las que llegan después esperan su sublista. ${subl}.`,
+    FLOOK: `Atiende con LOOK las primeras ${k} peticiones (da la vuelta en la última, sin ir al extremo); las demás esperan en una segunda lista. ${subl}.`,
   }[datosUsados.algoritmo];
 }
 
@@ -652,7 +660,7 @@ function porQue(paso) {
   if (subiendo(paso.sentido) === sube) {
     texto = `Viene ${sentidoTexto(paso.sentido)} y esta es la más cercana en ese sentido.`;
   } else {
-    texto = alg === "LOOK" || alg === "NSTEP" || alg === "FSCAN" || alg === "SCAN"
+    texto = ["LOOK", "SCAN", ...CON_N, ...CON_K].includes(alg)
       ? `No quedan peticiones ${subiendo(paso.sentido) ? "arriba" : "abajo"}: da la vuelta y ahora ${sube ? "sube" : "baja"}; esta es la más cercana.`
       : `Cambia de sentido y ahora ${sube ? "sube" : "baja"}.`;
   }
@@ -821,7 +829,9 @@ function dibujarTiempos() {
     <div><b class="num">${r.distancia_total}</b><span>pistas recorridas (dt)</span></div>
     <div><b class="num">${tm.cantidad_stm}</b><span>movimientos del brazo (STM)</span></div>`;
   const st = tm.modelo === "proporcional"
-    ? `st = ${r.distancia_total} pistas × ${formato(tm.seek_por_pista)} ms por pista = <b>${formato(tm.st_total)} ms</b> <span class="nota">(3 × STM / TP)</span>`
+    ? `st = ${r.distancia_total} pistas × ${formato(tm.seek_por_pista)} ms por pista = <b>${formato(tm.st_total)} ms</b> <span class="nota">(3 × STM / TP: un seek medio recorre un tercio del disco)</span>`
+    : tm.modelo === "recorrido"
+    ? `st = ${r.distancia_total} pistas × ${formato(tm.seek_por_pista)} ms por pista = <b>${formato(tm.st_total)} ms</b> <span class="nota">(${formato(tm.t_recorrido)} ms para recorrer las ${r.tp} pistas)</span>`
     : `st = ${tm.cantidad_stm} STM × ${formato(tm.stm)} ms = <b>${formato(tm.st_total)} ms</b>`;
   $("cuenta").innerHTML = `
     <span>rr = 30.000 / ${formato(d.vr)} rpm = <b>${formato(tm.rr)} ms</b> <span class="nota">(media vuelta del disco)</span></span>
@@ -852,7 +862,7 @@ function dibujarComparacion(comparacion) {
   const empatados = comparacion.filter((c) => Math.abs(c.tat - mejor) < 1e-9).length;
   $("comparacion").innerHTML = comparacion.map((c) => {
     const gana = Math.abs(c.tat - mejor) < 1e-9;
-    const param = c.algoritmo === "NSTEP" ? ` (N = ${datosUsados.n})` : c.algoritmo === "FSCAN" ? ` (k = ${datosUsados.k})` : "";
+    const param = CON_N.includes(c.algoritmo) ? ` (N = ${datosUsados.n})` : CON_K.includes(c.algoritmo) ? ` (k = ${datosUsados.k})` : "";
     return `<div class="fila-comp ${c.algoritmo === datosUsados.algoritmo ? "elegida" : ""}" data-algoritmo="${c.algoritmo}" role="button" tabindex="0">
       <span>${escapar(c.nombre)}${param}</span>
       <span class="pista"><i style="width:${100 * c.tat / maximo}%"></i></span>
@@ -928,8 +938,9 @@ $("editar").addEventListener("click", () => {
   $("editar").setAttribute("aria-expanded", String(abrir));
   $("editar").textContent = abrir ? "Cerrar datos" : "Editar datos";
 });
-["cadenaA", "cadenaB", "stm", "vr", "tt1s", "tb", "tp", "pc", "n", "k"].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); actualizarCampos(); recalcularPronto(); }));
+["cadenaA", "cadenaB", "stm", "vr", "tt1s", "tb", "tp", "pc", "n", "k", "t_recorrido"].forEach((id) => $(id).addEventListener("input", () => { ocultarConclusion(); actualizarCampos(); recalcularPronto(); }));
 ["algoritmo", "sc", "modelo"].forEach((id) => $(id).addEventListener("change", () => recalcular()));
+$("modelo").addEventListener("change", actualizarCampos);
 document.querySelectorAll('input[name="elegida"]').forEach((r) => r.addEventListener("change", () => { ocultarConclusion(); recalcular(); }));
 $("tick").addEventListener("input", () => { detener(); irA(Number($("tick").value), { animar: false }); });
 $("inicio").addEventListener("click", () => { detener(); irA(0, { animar: false }); });

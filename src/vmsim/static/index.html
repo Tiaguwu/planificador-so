@@ -414,7 +414,7 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
     </div>
     <section class="editor-simple" id="editorR" hidden>
       <textarea id="referencias" spellcheck="false" aria-label="Cadena de referencias">7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 0, 3, 2, 1, 2, 7, 0, 1</textarea>
-      <p class="nota">Las páginas separadas por comas o espacios. Marcá las escrituras con w (por ejemplo 3w): una página escrita queda modificada y, si sale, hay que escribirla en disco.</p>
+      <p class="nota">Las páginas separadas por comas, punto y coma o espacios: números (7, 0, 1) o letras (A, B, C). Marcá las escrituras con w (por ejemplo 3w o Aw): una página escrita queda modificada y, si sale, hay que escribirla en disco.</p>
     </section>
     <div class="ejemplo" id="conclusion" hidden></div>
     <p id="error" role="alert"></p>
@@ -489,8 +489,13 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
         <label>Cada entrada de la tabla de segmentos ocupa <input type="number" id="tb_es" min="1"></label>
         <label>Cada entrada de la tabla de páginas ocupa <input type="number" id="tb_ep" min="1"></label>
       </div>
+      <div class="campos-seg" id="tb_segBitsCampos">
+        <label>Bits de la dirección lógica (opcional) <input type="number" id="tb_sbd" min="2" max="64"></label>
+        <label>Bits del desplazamiento (opcional) <input type="number" id="tb_sbo" min="1" max="63"></label>
+      </div>
       <div class="campos-seg" id="tb_unidadCampos">
-        <label id="tb_bdCampo">Bits de la dirección lógica <input type="number" id="tb_bd" min="2" max="32"></label>
+        <label id="tb_bdCampo">Bits de la dirección lógica <input type="number" id="tb_bd" min="2" max="64"></label>
+        <label id="tb_mfCampo">Memoria física (opcional) <input type="text" id="tb_mf" placeholder="ej.: 2^32" spellcheck="false"></label>
         <label>La memoria se direcciona por
           <select id="tb_unidad"><option value="palabras">palabras</option><option value="bytes">bytes</option></select></label>
         <label>Bytes por palabra <input type="number" id="tb_bpp" min="1" max="16"></label>
@@ -607,6 +612,18 @@ path.punta-m { fill: var(--f-m); } path.punta-n { fill: var(--f-n); }
   <div id="vistaTae" class="resultados" hidden>
     <section class="panel tanda"><div class="grandes" id="t_indicadores"></div></section>
     <section class="panel tanda"><div class="cuenta-tae" id="t_tae"></div></section>
+    <section class="panel tanda calculadora-h">
+      <h2>¿Qué tasa de aciertos hace falta?</h2>
+      <p class="nota">La cuenta al revés: dado un objetivo, cuánto tiene que acertar la TLB (como el ejercicio 13 del TP 5).</p>
+      <div class="campos-seg">
+        <label>t TLB <input id="h_tlb" type="number" min="0" step="any"><small>buscar en la TLB, en ns</small></label>
+        <label>t memoria <input id="h_mem" type="number" min="0" step="any"><small>leer una palabra (la entrada de la tabla), en ns</small></label>
+        <label>Objetivo <input id="h_obj" type="number" min="0" step="any"><small>en ns</small></label>
+        <label>El objetivo es
+          <select id="h_tipo"><option value="tae">el TAE (con el acceso al dato)</option><option value="sobrecarga">la sobrecarga (solo traducir)</option></select></label>
+      </div>
+      <div class="cuenta-tae" id="h_resultado"></div>
+    </section>
   </div>
   <!-- ===== Paginación y segmentación ===== -->
   <div id="vistaTb" hidden>
@@ -1197,6 +1214,7 @@ function dibujarIndicadoresT() {
 }
 
 function dibujarTae() {
+  if ($("h_tlb").value === "") { $("h_tlb").value = tr.t_tlb; $("h_mem").value = tr.t_mem; }
   const n = tr.accesos.length;
   const h = tr.tasa_aciertos;
   const p = tr.tasa_fallos_pagina;
@@ -1218,6 +1236,23 @@ function dibujarTae() {
       <code>TAE = (${tiempos.join(" + ")}) / ${n}
     = ${numero(suma)} / ${n} = ${numero(tr.tae_simulado)} ns</code></div>`;
 }
+
+// VM-41: tasa de aciertos necesaria
+async function calcularH() {
+  const datos = { t_tlb: $("h_tlb").value, t_mem: $("h_mem").value, objetivo: $("h_obj").value, incluye_dato: $("h_tipo").value === "tae" };
+  if ([datos.t_tlb, datos.t_mem, datos.objetivo].some((x) => x === "")) { $("h_resultado").innerHTML = ""; return; }
+  const r = await pedir("api/tasa-tlb", datos);
+  if (r.error) { $("h_resultado").innerHTML = `<p style="color:var(--error);font-weight:600">${escapar(r.error)}</p>`; return; }
+  const n = (x) => numero(x);
+  const conDato = r.incluye_dato;
+  const minimo = r.t_tlb + (conDato ? r.t_mem : 0);
+  $("h_resultado").innerHTML = `<div><code>${conDato ? "TAE" : "sobrecarga"} = t TLB${conDato ? " + t mem" : ""} + (1 − h) × t mem
+${n(r.objetivo)} = ${n(r.t_tlb)}${conDato ? ` + ${n(r.t_mem)}` : ""} + (1 − h) × ${n(r.t_mem)}
+1 − h = (${n(r.objetivo)} − ${n(minimo)}) / ${n(r.t_mem)}
+h = <b>${n(r.h)}</b></code>
+    <span class="nota">${r.h === 0 ? "El objetivo se cumple aunque la TLB no acierte nunca." : `La TLB tiene que acertar al menos el ${n(r.h * 100)} % de las veces. Acertando siempre se llega a ${n(minimo)} ns.`}</span></div>`;
+}
+["h_tlb", "h_mem", "h_obj", "h_tipo"].forEach((id) => $(id).addEventListener("input", calcularH));
 
 let animacionT = null;
 
@@ -1296,18 +1331,18 @@ function recuperarT() {
 
 const TB_POR_DEFECTO = {
   paginacion: { tamanio: "1024", tabla: "5, 2, 7, -", direcciones: "2100, 0, 1023, 1024, 3500",
-                bits_direccion: "16", unidad: "bytes", bytes_por_palabra: "4" },
+                bits_direccion: "16", memoria_fisica: "", unidad: "bytes", bytes_por_palabra: "4" },
   segmentacion: { tamanio: "1024", tabla: "1400, 1000\n6300, 400\n4300, 400\n3200, 1100\n4700, 1000",
-                  direcciones: "(2, 53), (3, 852), (1, 399), (1, 400), (0, 1222), (7, 1)" },
+                  direcciones: "(2, 53), (3, 852), (1, 399), (1, 400), (0, 1222), (7, 1)", bits_direccion: "", bits_offset: "" },
   segmentada: { tamanio: "1024", tabla: "10 | 4000 | 6:14", direcciones: "1010110000111010, 1010000000000101, 0011000000000000",
                 bits_segmento: "4", bits_pagina: "3", bits_offset: "9", base_segmentos: "1000", entrada_segmento: "3",
                 entrada_pagina: "2", unidad: "palabras", bytes_por_palabra: "2" },
 };
 const TB_AYUDA = {
-  paginacion: ["Tabla de páginas", "El marco de cada página, en orden (página 0, 1, 2…), separados por comas. Un guion (-) si la página no está en memoria.",
-               "En decimal, en hexadecimal con 0x o en binario con 0b, separadas por comas."],
-  segmentacion: ["Tabla de segmentos", "Un renglón por segmento (0, 1, 2…) con su base y su límite, en bytes. Ej.: 1400, 1000",
-                 "Como (segmento, desplazamiento), separadas por comas. Ej.: (2, 53), (0, 1222)"],
+  paginacion: ["Tabla de páginas", "El marco de cada página, en orden (página 0, 1, 2…), separados por comas. Un guion (-) si la página no está en memoria. O solo las que importan, como página:marco (20:5, 3:-).",
+               "En decimal, en hexadecimal con 0x o en binario (con 0b, o con todas sus cifras: 0001010010111010), separadas por comas."],
+  segmentacion: ["Tabla de segmentos", "Un renglón por segmento (0, 1, 2…) con su base y su límite. Ej.: 1400, 1000. También con su número: 5: 1400, 1000. Con los bits de la dirección, el límite puede faltar (es el máximo, 2^bits del desplazamiento) y la base puede ir en binario con 0b.",
+                 "Como (segmento, desplazamiento), separadas por comas. Ej.: (2, 53), (0, 1222). Si das los bits de la dirección y del desplazamiento, escribilas como un número: en binario con todas sus cifras (0001010010111010), en decimal o con 0x."],
   segmentada: ["Segmentos cargados y sus páginas", "Un renglón por segmento cargado: el número de segmento, dónde empieza su tabla de páginas y sus páginas como página:marco (- si no está cargada). Ej.: 10 | 4000 | 6:14",
                "En binario con tantas cifras como bits tiene la dirección (ej.: 1010110000111010), en decimal o con 0x, separadas por comas."],
 };
@@ -1341,13 +1376,20 @@ function ponerCamposTb() {
   $("tb_segCampos").hidden = tbModo !== "segmentada";
   $("tb_unidadCampos").hidden = tbModo === "segmentacion";
   $("tb_bdCampo").hidden = tbModo !== "paginacion";
+  $("tb_mfCampo").hidden = tbModo !== "paginacion";
+  $("tb_segBitsCampos").hidden = tbModo !== "segmentacion";
   Object.entries(CAMPOS_TB[tbModo]).forEach(([clave, id]) => { $(id).value = e[clave] ?? TB_POR_DEFECTO[tbModo][clave]; });
 }
 
 function datosTb() {
   const e = tbEstado[tbModo];
   const d = { modo: tbModo, direcciones: e.direcciones };
-  if (tbModo === "paginacion") { d.tamanio_pagina = e.tamanio; d.bits_direccion = e.bits_direccion ?? TB_POR_DEFECTO.paginacion.bits_direccion; }
+  if (tbModo === "paginacion") {
+    d.tamanio_pagina = e.tamanio;
+    d.bits_direccion = e.bits_direccion ?? TB_POR_DEFECTO.paginacion.bits_direccion;
+    d.memoria_fisica = e.memoria_fisica ?? "";
+  }
+  if (tbModo === "segmentacion") { d.bits_direccion = e.bits_direccion ?? ""; d.bits_offset = e.bits_offset ?? ""; }
   d[tbModo === "paginacion" ? "paginas" : "segmentos"] = e.tabla;
   if (tbModo === "segmentada") ["bits_segmento", "bits_pagina", "bits_offset", "base_segmentos", "entrada_segmento", "entrada_pagina"].forEach((k) => { d[k] = e[k]; });
   return d;
@@ -1375,7 +1417,7 @@ async function traducirTb() {
   const n = r.direcciones.length;
   let datosTexto = `${n} ${n === 1 ? "dirección" : "direcciones"}: ${r.validas} ${r.validas === 1 ? "válida" : "válidas"}, ${r.invalidas} con error. `;
   if (r.modo === "paginacion") datosTexto += `Dirección de ${r.calculos.bits_direccion} bits (${r.calculos.bits_pagina} de página | ${r.calculos.bits_offset} de desplazamiento); páginas de ${r.tamanio_pagina} ${unidadTb()}; la tabla tiene ${r.paginas.length} páginas.`;
-  else if (r.modo === "segmentacion") datosTexto += `${r.segmentos.length} segmentos con base y límite.`;
+  else if (r.modo === "segmentacion") datosTexto += (r.formato ? `Dirección de ${r.formato.bits_direccion} bits (${r.formato.bits_segmento} de segmento | ${r.formato.bits_offset} de desplazamiento); ` : "") + `${r.segmentos.length} ${r.segmentos.length === 1 ? "segmento" : "segmentos"} con base y límite.`;
   else datosTexto += `Dirección de ${r.formato.bits_total} bits (${r.formato.bits_segmento} | ${r.formato.bits_pagina} | ${r.formato.bits_offset}); tabla de segmentos en ${r.base_segmentos}, entradas de ${r.entrada_segmento} y ${r.entrada_pagina} ${unidadTb()}; ${r.segmentos.length} ${r.segmentos.length === 1 ? "segmento cargado" : "segmentos cargados"}.`;
   $("resumenTablas").textContent = datosTexto;
   $("tb_nota").innerHTML = r.modo === "segmentada"
@@ -1392,15 +1434,17 @@ let tbTemporizador = null;
 function traducirTbPronto() { clearTimeout(tbTemporizador); tbTemporizador = setTimeout(traducirTb, 350); }
 
 function logicaTexto(d) {
-  return tb.modo === "paginacion" ? `${d.logica}` : `(${d.logica[0]}, ${d.logica[1]})`;
+  if (tb.modo === "paginacion" || (tb.modo === "segmentacion" && tb.formato)) return `${d.logica}`;
+  return `(${d.logica[0]}, ${d.logica[1]})`;
 }
+const segmentoDe = (n) => tb.segmentos.find((s) => s.segmento === n);
 
 // ---------- Segmentación paginada como en la práctica (VM-33): diagrama del recorrido ----------
 
 // Campos del editor que tiene cada caso, además de la tabla y las direcciones
 const CAMPOS_TB = {
-  paginacion: { bits_direccion: "tb_bd", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" },
-  segmentacion: {},
+  paginacion: { bits_direccion: "tb_bd", memoria_fisica: "tb_mf", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" },
+  segmentacion: { bits_direccion: "tb_sbd", bits_offset: "tb_sbo" },
   segmentada: { bits_segmento: "tb_bs", bits_pagina: "tb_bp", bits_offset: "tb_bo", base_segmentos: "tb_base",
                 entrada_segmento: "tb_es", entrada_pagina: "tb_ep", unidad: "tb_unidad", bytes_por_palabra: "tb_bpp" },
 };
@@ -1519,16 +1563,20 @@ function dibujarDiagramaSegSola() {
   const d = tb.direcciones[tbActual];
   const existe = d.error !== "SEGMENTO_INEXISTENTE";
   const dentro = existe && d.error !== "FUERA_DE_LIMITE";
-  $("tb_tipo").textContent = "Dirección lógica (segmento, desplazamiento): ya viene partida";
-  $("tb_logica").textContent = logicaTexto(d);
-  const cajas = [
+  const f = tb.formato;
+  $("tb_tipo").textContent = f ? `Dirección lógica de ${f.bits_direccion} bits` : "Dirección lógica (segmento, desplazamiento): ya viene partida";
+  $("tb_logica").textContent = f ? `${d.logica}  (${hx(d.logica)})` : logicaTexto(d);
+  const cajas = f ? [
+    caja(1, "bits-s", "dg_bs", binN(d.segmento, f.bits_segmento), `segmento ${d.segmento} · ${f.bits_segmento} bits`),
+    caja(2, "bits-d", "dg_bo", binN(d.desplazamiento, f.bits_offset), `desplazamiento ${d.desplazamiento} · ${f.bits_offset} bits`),
+  ] : [
     caja(1, "bits-s", "dg_bs", d.segmento, "segmento"),
     caja(2, "bits-d", "dg_bo", d.desplazamiento, "desplazamiento"),
   ];
-  const filas = Object.fromEntries(tb.segmentos.map((s, n) => [n, `base ${s.base} · límite ${s.limite}`]));
+  const filas = Object.fromEntries(tb.segmentos.map((s) => [s.segmento, `base ${s.base} · límite ${s.limite}`]));
   const ancho = String(d.fisica ?? 0).length;
   const cols = [
-    columna(1, true, "1. Tabla de segmentos", "dg_h1", `<span class="nota">${tb.segmentos.length} segmentos, con base y límite</span>
+    columna(1, true, "1. Tabla de segmentos", "dg_h1", `<span class="nota">${tb.segmentos.length} ${tb.segmentos.length === 1 ? "segmento" : "segmentos"}, con base y límite</span>
       ${memoriaHtml({ indice: d.segmento, filas, valorBuscado: `→ base ${d.base} · límite ${d.limite}`, vacia: !existe, textoVacia: "no existe",
                       idFila: "dg_segfila", etiqueta: "seg", sinDir: true })}`),
     columna(2, existe, "2. Límite", "dg_h2", existe ? `<span class="compara ${dentro ? "si" : "no"} num" id="dg_cmp">${d.desplazamiento} ${dentro ? "<" : "≥"} ${d.limite}</span>
@@ -1536,7 +1584,7 @@ function dibujarDiagramaSegSola() {
     columna(3, dentro, "3. Base + desplazamiento", "dg_h3", dentro ? `<code class="cuenta" id="dg_suma">  ${String(d.base).padStart(ancho)}  base
 + ${String(d.desplazamiento).padStart(ancho)}  desplazamiento
 = <b>${d.fisica}</b></code>
-      <span class="dfisica"><span class="valor-grande num" id="dg_yr">${d.fisica}</span></span>
+      <span class="dfisica"><span class="dfisica-par" id="dg_yr"><span class="valor-grande num">${d.fisica}</span>${f ? ` <small class="nota mono">${d.fisica.toString(2)}</small>` : ""}</span></span>
       <span class="nota">se suma: la base puede ser cualquier número</span>` : ""),
     columna(4, dentro, "4. Memoria física", null, dentro ? memoriaFisicaHtml(d.base, d.base + d.limite - 1, `el segmento ${d.segmento}`, d.fisica) : ""),
   ];
@@ -1660,7 +1708,13 @@ function dibujarCalculosTb() {
         <p class="nota">el desplazamiento son log<sub>2</sub>(${c.tamanio_pagina.toLocaleString("es-AR")}) = ${o} bits; el resto, página</p></div>
       <div><h3>a) Páginas de un programa</h3><p>mínimo <b>${c.min_paginas}</b> (tiene al menos una instrucción) · máximo ${potencia(p)} = <b>${c.max_paginas.toLocaleString("es-AR")}</b></p></div>
       <div><h3>b) Tamaño de página</h3><p>${potencia(o)} = ${enAmbas(c.tamanio_pagina)}</p></div>
-      <div><h3>c) Tamaño máximo de un programa</h3><p>${potencia(n)} = ${enAmbas(c.tamanio_max_programa)}</p></div>`;
+      <div><h3>c) Tamaño máximo de un programa</h3><p>${potencia(n)} = ${enAmbas(c.tamanio_max_programa)}</p></div>
+      <div><h3>Tabla de páginas</h3><p>${potencia(p)} = <b>${c.entradas_tabla.toLocaleString("es-AR")} entradas</b> <small class="nota">(una por página posible)</small></p>
+        ${c.marcos === null ? "" : `<p>cada entrada: ${c.bits_marco} bits del marco + 1 de válida = <b>${c.bits_entrada} bits</b></p>`}</div>
+      ${c.marcos === null ? `<div><h3>Con la memoria física</h3><p class="nota">Cargá el tamaño de la memoria física (ej.: 2^32) en Editar tablas para ver los marcos y los bits de la dirección física.</p></div>` : `
+      <div><h3>Memoria física</h3><p>${potencia(c.bits_fisica)} = ${enAmbas(c.memoria_fisica)}</p>
+        <p>marcos: ${potencia(c.bits_fisica)} / ${potencia(o)} = ${potencia(c.bits_marco)} = <b>${c.marcos.toLocaleString("es-AR")}</b> <small class="nota">(un marco mide lo mismo que una página)</small></p>
+        <p>dirección física: <b>${c.bits_fisica} bits</b> = <span class="bits-m">${c.bits_marco} de marco</span> + <span class="bits-d">${o} de desplazamiento</span></p></div>`}`;
     panel.hidden = false;
     return;
   }
@@ -1708,15 +1762,19 @@ function dibujarExplicacionTb() {
       lineas.push(`Física: se pegan los bits del marco con los del desplazamiento = <b>${d.fisica}</b>. Es lo mismo que ${d.marco} × ${t} + ${d.desplazamiento}, porque cada marco empieza en un múltiplo de ${t}: no hace falta sumar.`);
     }
   } else {
-    const ultimo = tb.segmentos.length - 1;
+    const numeros = tb.segmentos.map((s) => s.segmento);
+    if (tb.modo === "segmentacion" && tb.formato) {
+      const f = tb.formato;
+      lineas.push(`Se parte la dirección: los ${f.bits_segmento} bits de arriba son el segmento (${binN(d.segmento, f.bits_segmento)} = ${d.segmento}) y los ${f.bits_offset} de abajo, el desplazamiento (${binN(d.desplazamiento, f.bits_offset)} = ${d.desplazamiento}).`);
+    }
     if (d.error === "SEGMENTO_INEXISTENTE") {
       titulo = "Segmento inexistente";
-      lineas.push(`La tabla tiene los segmentos 0 a ${ultimo}: el segmento ${d.segmento} no existe.`);
+      lineas.push(`La tabla tiene ${numeros.length === 1 ? "solo el segmento" : "los segmentos"} ${numeros.join(", ")}: el segmento ${d.segmento} no existe.`);
       lineas.push("Error de direccionamiento (trap): el proceso pidió memoria que no tiene.");
     } else {
-      const s = tb.segmentos[d.segmento];
+      const s = tb.modo === "segmentacion" ? segmentoDe(d.segmento) : tb.segmentos[d.segmento];
       lineas.push(tb.modo === "segmentacion"
-        ? `La tabla de segmentos dice que el segmento ${d.segmento} empieza en ${s.base} y mide ${s.limite} bytes.`
+        ? `La tabla de segmentos dice que el segmento ${d.segmento} empieza en ${s.base}${tb.formato ? ` (${s.base.toString(2)} en binario)` : ""} y mide ${s.limite}${tb.formato && s.limite === 2 ** tb.formato.bits_offset ? `, el máximo con ${tb.formato.bits_offset} bits de desplazamiento` : ""}.`
         : `La tabla de segmentos dice que el segmento ${d.segmento} mide ${s.limite} bytes y tiene su propia tabla de ${s.paginas.length} ${s.paginas.length === 1 ? "página" : "páginas"}.`);
       if (d.error === "FUERA_DE_LIMITE") {
         titulo = "Error de direccionamiento";
@@ -1767,7 +1825,7 @@ function dibujarTablaTb() {
       <td>${d.pagina}</td><td>${d.desplazamiento}</td><td>${v(d.marco)}</td><td>${d.fisica === null ? "–" : `${d.fisica} <small class="nota">${hx(d.fisica)}</small>`}</td><td>${resultado(d)}</td>`;
   } else if (tb.modo === "segmentacion") {
     cab = "<th>#</th><th>Lógica</th><th>Base</th><th>Límite</th><th>¿d &lt; límite?</th><th>Física</th><th>Resultado</th>";
-    fila = (d) => `<td>${logicaTexto(d)}</td><td>${v(d.base)}</td><td>${v(d.limite)}</td>
+    fila = (d) => `<td>${logicaTexto(d)}${tb.formato ? ` <small class="nota mono">${binN(d.segmento, tb.formato.bits_segmento)}|${binN(d.desplazamiento, tb.formato.bits_offset)}</small>` : ""}</td><td>${v(d.base)}</td><td>${v(d.limite)}</td>
       <td>${d.limite === null ? "–" : d.error ? `${d.desplazamiento} ≥ ${d.limite}` : `${d.desplazamiento} &lt; ${d.limite}`}</td><td>${v(d.fisica)}</td><td>${resultado(d)}</td>`;
   } else {
     cab = "<th>#</th><th>Lógica</th><th>Límite</th><th>Página</th><th>Desp.</th><th>Marco</th><th>Física</th><th>Resultado</th>";
@@ -1852,7 +1910,8 @@ function cargarEjemploTb(indice) {
   const x = ejemplo.datos;
   tbModo = x.modo;
   tbEstado[tbModo] = { ...tbEstado[tbModo], tamanio: String(x.tamanio_pagina || tbEstado[tbModo].tamanio), tabla: x.paginas || x.segmentos, direcciones: x.direcciones };
-  Object.keys(CAMPOS_TB[tbModo]).forEach((k) => { if (x[k] !== undefined) tbEstado[tbModo][k] = String(x[k]); });
+  // lo que el ejemplo no trae vuelve a su valor por defecto (si no, quedarían bits o memoria de antes)
+  Object.keys(CAMPOS_TB[tbModo]).forEach((k) => { tbEstado[tbModo][k] = x[k] !== undefined ? String(x[k]) : TB_POR_DEFECTO[tbModo][k]; });
   ponerCamposTb();
   $("tb_conclusion").innerHTML = `<div><strong>${escapar(ejemplo.nombre)}</strong><span>${escapar(ejemplo.conclusion)}</span>
     <button class="chico" id="cerrarEjemploTb" aria-label="Cerrar el ejemplo">✕</button></div>`;
